@@ -1,0 +1,8 @@
+<Project>
+  <!-- Deliberately empty: this app consumes Bindery only through packages, not through the repository's build files. -->
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+</Project>

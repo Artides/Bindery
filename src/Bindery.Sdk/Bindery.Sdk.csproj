@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Packaging project for Bindery.Sdk: the MSBuild integration (build/) plus the Engine (tools/).
+    Referenced by integration projects with PrivateAssets="all": nothing of it reaches their consumers.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <PackageId>Bindery.Sdk</PackageId>
+    <Description>Build integration for Bindery packages: analyzes the C# contracts and generates the C#, Swift and Kotlin sides.</Description>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <DevelopmentDependency>true</DevelopmentDependency>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <NoWarn>$(NoWarn);NU5100;NU5128</NoWarn>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <_BinderyEnginePublishDir>$(MSBuildProjectDirectory)/obj/engine/</_BinderyEnginePublishDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="build/*.props;build/*.targets" Pack="true" PackagePath="build/" />
+    <ProjectReference Include="../Bindery.Engine/Bindery.Engine.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+  </ItemGroup>
+
+  <Target Name="_BinderyPackEngine" BeforeTargets="_GetPackageFiles">
+    <RemoveDir Directories="$(_BinderyEnginePublishDir)" />
+    <MSBuild Projects="../Bindery.Engine/Bindery.Engine.csproj" Targets="Publish"
+             Properties="Configuration=$(Configuration);PublishDir=$(_BinderyEnginePublishDir);PackAsTool=false" />
+    <ItemGroup>
+      <None Include="$(_BinderyEnginePublishDir)**/*" Exclude="$(_BinderyEnginePublishDir)**/*.pdb" Pack="true" PackagePath="tools/%(RecursiveDir)" />
+    </ItemGroup>
+  </Target>
+</Project>

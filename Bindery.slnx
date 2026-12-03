@@ -5,6 +5,7 @@
     <Project Path="src/Bindery.Runtime/Bindery.Runtime.csproj" />
   </Folder>
   <Folder Name="/src/Bindery.Sdk/">
+    <Project Path="src/Bindery.Sdk/Bindery.Sdk.csproj" />
     <File Path="src/Bindery.Sdk/build/Bindery.Sdk.props" />
     <File Path="src/Bindery.Sdk/build/Bindery.Sdk.targets" />
     <File Path="src/Bindery.Sdk/build/Bindery.NativeResources.targets" />
@@ -18,11 +19,13 @@
     <Project Path="samples/Greeter/Contoso.Greeter.App/Contoso.Greeter.App.csproj" />
     <Project Path="samples/Greeter/Contoso.Greeter.MauiApp/Contoso.Greeter.MauiApp.csproj" />
   </Folder>
+  <!-- samples/PackageConsumer is not in the solution: it restores the packages made by its pack.sh. -->
   <Folder Name="/docs/">
     <File Path="docs/piano.md" />
     <File Path="docs/design.md" />
     <File Path="docs/m0-esito.md" />
     <File Path="docs/m1-esito.md" />
     <File Path="docs/m2-esito.md" />
+    <File Path="docs/m3-esito.md" />
   </Folder>
 </Solution>

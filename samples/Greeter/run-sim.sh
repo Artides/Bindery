@@ -1,21 +1,27 @@
 #!/bin/bash
 # Builds a Greeter sample app, runs its self-tests on an iOS simulator and exits with their result.
-# Usage: run-sim.sh [Debug|Release] [App|MauiApp] [extra dotnet build args...]
+# Usage: run-sim.sh [Debug|Release] [App|MauiApp|Consumer] [extra dotnet build args...]
+#   Consumer: the separate app that uses the packages in artifacts/packages (run ../PackageConsumer/pack.sh first).
 set -euo pipefail
 cd "$(dirname "$0")"
 CONFIG="${1:-Debug}"; shift || true
 APP_NAME="${1:-App}"; shift || true
-PROJECT="Contoso.Greeter.$APP_NAME"
-BUNDLE_ID=$([ "$APP_NAME" = MauiApp ] && echo dev.bindery.samples.greeter.maui || echo dev.bindery.samples.greeter)
+case "$APP_NAME" in
+  MauiApp)  PROJECT=Contoso.Greeter.MauiApp; BUNDLE_ID=dev.bindery.samples.greeter.maui ;;
+  Consumer) PROJECT=../PackageConsumer/Contoso.Greeter.Consumer; BUNDLE_ID=dev.bindery.samples.greeter.consumer ;;
+  *)        PROJECT=Contoso.Greeter.App; BUNDLE_ID=dev.bindery.samples.greeter ;;
+esac
 : "${DEVELOPER_DIR:=/Applications/Xcode_27.2.app/Contents/Developer}"; export DEVELOPER_DIR
 
-dotnet build ../../src/Bindery.Engine -c "$CONFIG" -nologo -v q
+[ "$APP_NAME" = Consumer ] || dotnet build ../../src/Bindery.Engine -c "$CONFIG" -nologo -v q
 dotnet build "$PROJECT" -c "$CONFIG" -f net11.0-ios -r iossimulator-arm64 -nologo -v q "$@"
 APP=$(ls -d "$PROJECT"/bin/"$CONFIG"/net11.0-ios/iossimulator-arm64/*.app | head -1)
-DEV=$(xcrun simctl list devices available -j | python3 -c '
+# BINDERY_SIM_UDID picks a simulator; otherwise the newest single-display iPhone ("iPhone Duo" has two
+# displays and, on iOS 27.2, stops forwarding the app's stdout after a pending "Open in…" alert).
+DEV=${BINDERY_SIM_UDID:-$(xcrun simctl list devices available -j | python3 -c '
 import json,sys
 d=json.load(sys.stdin)["devices"]
-print(next(x["udid"] for k,v in sorted(d.items(), reverse=True) if "iOS" in k for x in v if x["name"].startswith("iPhone")))')
+print(next(x["udid"] for k,v in sorted(d.items(), reverse=True) if "iOS" in k for x in v if x["name"].startswith("iPhone") and "Duo" not in x["name"]))')}
 xcrun simctl boot "$DEV" 2>/dev/null || true
 xcrun simctl bootstatus "$DEV" -b >/dev/null
 xcrun simctl install "$DEV" "$APP"

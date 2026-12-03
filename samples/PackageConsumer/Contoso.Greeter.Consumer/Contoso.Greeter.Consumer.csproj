@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    A separate app that uses the Greeter integration package exactly as a customer would: one
+    PackageReference, no Bindery CLI, no Bindery.Sdk, no Xcode project of its own (M3).
+  -->
+  <PropertyGroup>
+    <TargetFramework>net11.0-ios</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
+    <ApplicationId>dev.bindery.samples.greeter.consumer</ApplicationId>
+    <RootNamespace>Contoso.Greeter.App</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <TrimMode Condition="'$(Configuration)' == 'Release'">full</TrimMode>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Contoso.Greeter" Version="0.1.0-dev" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
+    <!-- Same app code and self-tests as the source-built sample. -->
+    <Compile Include="../../Greeter/Shared/*.cs" LinkBase="Shared" />
+    <Compile Include="../../Greeter/Contoso.Greeter.App/AppDelegate.cs;../../Greeter/Contoso.Greeter.App/Main.cs" />
+    <InterfaceDefinition Include="../../Greeter/Contoso.Greeter.App/LaunchScreen.storyboard" Link="LaunchScreen.storyboard" />
+  </ItemGroup>
+</Project>

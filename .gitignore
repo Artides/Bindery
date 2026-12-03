@@ -435,6 +435,9 @@ artifacts/
 # BinderyCore.xcframework expanded from the Bindery.Runtime package
 **/native/**/.bindery/
 
+# Sample vendor XCFrameworks (rebuilt by samples/Vendor/build.sh; the copies under native/apple/Frameworks are committed)
+samples/Vendor/out/
+
 # M0 spike outputs
 spikes/m0/apple/out/
 spikes/m0/ios/feed/
