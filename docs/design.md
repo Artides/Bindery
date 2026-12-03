@@ -2,7 +2,7 @@
 
 Dec 3, 2026 · @Claudio
 
-> **Revisione del 3 dicembre 2026, dopo M0.** Decisioni del committente: Mono è ritirato e Bindery usa solo CoreCLR (e NativeAOT dove indicato); il `.xcodeproj` generato sta nel repository git; l'unico versionamento dei contratti è quello di git, quindi `bindery.snapshot.json` è eliminato e `sync` confronta i contratti con la revisione git di riferimento. Gli esiti di M0 sono in [m0-esito.md](m0-esito.md) e hanno aggiornato le assunzioni 2–6 e il rischio R2; quelli di M1 in [m1-esito.md](m1-esito.md) (tra l'altro: solo arm64, scene lifecycle obbligatorio con iOS 27).
+> **Revisione del 3 dicembre 2026, dopo M0.** Decisioni del committente: Mono è ritirato e Bindery usa solo CoreCLR (e NativeAOT dove indicato); il `.xcodeproj` generato sta nel repository git; l'unico versionamento dei contratti è quello di git, quindi `bindery.snapshot.json` è eliminato e `sync` confronta i contratti con la revisione git di riferimento. Gli esiti di M0 sono in [m0-esito.md](m0-esito.md) e hanno aggiornato le assunzioni 2–6 e il rischio R2; quelli di M1 in [m1-esito.md](m1-esito.md) (tra l'altro: solo arm64, scene lifecycle obbligatorio con iOS 27); quelli di M2 in [m2-esito.md](m2-esito.md), con una contraddizione aperta tra §4.3 (scarto degli eventi) e il criterio dei 1.000 eventi.
 
 ## Premessa e fatti verificati
 
@@ -499,6 +499,8 @@ In nessun caso viene generato un binding delle API delle librerie.
 **SDK non ridistribuibile.** Con `redistribute: false` su una dipendenza, l'SDK serve a compilare ma non entra nel pacchetto. Il consumatore indica il percorso con un item `BinderySdk`; se manca, la build fallisce con BND4002. Su iOS vale il vincolo di linkage statico segnalato in §3.2.
 
 ## 7. Roadmap per milestone
+
+> Lo stato di avanzamento di ogni criterio è in [piano.md](piano.md).
 
 L'MVP coincide con M4. M0 è bloccante: nessuna attività di M1 parte prima del suo esito, perché può cambiare le decisioni D1–D5. Ogni criterio qui sotto è un test automatico in CI, salvo dove è indicata una verifica manuale.
 

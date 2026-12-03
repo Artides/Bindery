@@ -5,6 +5,7 @@
     <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
     <ApplicationId>dev.bindery.samples.greeter</ApplicationId>
     <RootNamespace>Contoso.Greeter.App</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- -p:SampleAot=true: NativeAOT. Not -p:PublishAot, which as a global property would reach the
          net11.0 builds of the multi-targeted libraries during restore (NETSDK1203). -->
     <PublishAot Condition="'$(SampleAot)' == 'true'">true</PublishAot>
@@ -13,5 +14,6 @@
   <ItemGroup>
     <ProjectReference Include="../Contoso.Greeter/Contoso.Greeter.csproj" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
+    <Compile Include="../Shared/*.cs" LinkBase="Shared" />
   </ItemGroup>
 </Project>

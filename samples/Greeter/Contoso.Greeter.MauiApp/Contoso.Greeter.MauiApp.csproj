@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- MAUI host of the Greeter self-tests: URLs reach Swift through Bindery.Maui, with no hook code here. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0-ios</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <UseMaui>true</UseMaui>
+    <SingleProject>true</SingleProject>
+    <RootNamespace>Contoso.Greeter.MauiApp</RootNamespace>
+    <ApplicationTitle>Greeter MAUI</ApplicationTitle>
+    <ApplicationId>dev.bindery.samples.greeter.maui</ApplicationId>
+    <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+    <ApplicationVersion>1</ApplicationVersion>
+    <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <TrimMode Condition="'$(Configuration)' == 'Release'">full</TrimMode>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+    <ProjectReference Include="../Contoso.Greeter/Contoso.Greeter.csproj" />
+    <ProjectReference Include="$(BinderyRepoRoot)src/Bindery.Maui/Bindery.Maui.csproj" />
+    <Compile Include="../Shared/*.cs" LinkBase="Shared" />
+  </ItemGroup>
+  <!-- From source, the buildTransitive targets of the package are imported by hand. -->
+  <Import Project="$(BinderyRepoRoot)src/Bindery.Maui/buildTransitive/Bindery.Maui.targets" />
+</Project>

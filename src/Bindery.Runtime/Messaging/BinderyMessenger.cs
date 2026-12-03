@@ -49,6 +49,7 @@ public sealed class BinderyMessenger : IDisposable
             if (rc != 0) throw new BinderyProtocolException(BinderyErrorCodes.BridgeInitialization, $"module '{module.Name}' failed to register ({rc})");
             _logger.LogDebug("Bindery module {Module} registered", module.Name);
         }
+        BinderyLifecycle.Attach(this);
     }
 
     // ---------------------------------------------------------------- outgoing requests
@@ -70,7 +71,7 @@ public sealed class BinderyMessenger : IDisposable
     public async IAsyncEnumerable<T> StreamAsync<T>(string service, string method, PayloadWriter? arguments, PayloadReader<T> item,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        var call = new PendingStream<T>(service, method, item, _options.EventBufferCapacity);
+        var call = new PendingStream<T>(service, method, item, _options.EventBufferCapacity, _logger);
         long id = Start(call, arguments, CancellationToken.None);
         try
         {
@@ -217,6 +218,7 @@ public sealed class BinderyMessenger : IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        BinderyLifecycle.Detach(this);
         _transport.Stop();
         foreach (var id in _pending.Keys)
             if (_pending.TryRemove(id, out var call)) call.Fail(new ObjectDisposedException(nameof(BinderyMessenger)));
@@ -280,14 +282,33 @@ public sealed class BinderyMessenger : IDisposable
         public override void Cancel(CancellationToken token) => _tcs.TrySetCanceled(token);
     }
 
-    private sealed class PendingStream<T>(string service, string method, PayloadReader<T> reader, int capacity) : PendingCall(service, method)
+    /// <summary>
+    /// Events wait in a bounded channel; when the consumer falls behind the oldest is dropped (§4.3), and the
+    /// first drop of each stream is logged as a warning.
+    /// </summary>
+    private sealed class PendingStream<T> : PendingCall
     {
-        private readonly Channel<T> _channel = Channel.CreateBounded<T>(new BoundedChannelOptions(Math.Max(1, capacity))
+        private readonly PayloadReader<T> reader;
+        private readonly Channel<T> _channel;
+        private int _dropped;
+
+        public PendingStream(string service, string method, PayloadReader<T> reader, int capacity, ILogger logger) : base(service, method)
         {
-            FullMode = BoundedChannelFullMode.DropOldest,
-            SingleReader = true,
-            SingleWriter = false,
-        });
+            this.reader = reader;
+            _channel = Channel.CreateBounded<T>(new BoundedChannelOptions(Math.Max(1, capacity))
+            {
+                FullMode = BoundedChannelFullMode.DropOldest,
+                SingleReader = true,
+                SingleWriter = false,
+            }, _ =>
+            {
+                if (Interlocked.Increment(ref _dropped) == 1)
+                    logger.LogWarning("Bindery: stream {Service}.{Method} dropped events: the consumer is slower than the producer (EventBufferCapacity {Capacity})",
+                        service, method, capacity);
+            });
+        }
+
+        public int Dropped => Volatile.Read(ref _dropped);
 
         public ChannelReader<T> Reader => _channel.Reader;
 

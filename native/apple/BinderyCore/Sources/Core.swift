@@ -72,7 +72,9 @@ public final class BinderyCore: @unchecked Sendable {
     private var nextId: Int64 = 0
     private var lifecycleObservers: [BinderyLifecycleObserver] = []
 
-    private init() {}
+    private init() {
+        services[LifecycleDispatcher.serviceId] = LifecycleDispatcher()
+    }
 
     // MARK: Registration
 
@@ -149,11 +151,14 @@ public final class BinderyCore: @unchecked Sendable {
             return
         }
         let call = BinderyCall(id: id, service: service, method: method, message: message)
-        let task = Task.detached { [self] in
-            await self.run(call, dispatcher)
-            self.lock.withLock { self.running[id] = nil }
+        // Created under the lock: a fast task cannot remove its entry before it is stored,
+        // and a cancel always finds the task.
+        lock.withLock {
+            running[id] = Task.detached { [self] in
+                await self.run(call, dispatcher)
+                self.lock.withLock { _ = self.running.removeValue(forKey: id) }
+            }
         }
-        lock.withLock { running[id] = task }
     }
 
     private func run(_ call: BinderyCall, _ dispatcher: BinderyServiceDispatcher) async {

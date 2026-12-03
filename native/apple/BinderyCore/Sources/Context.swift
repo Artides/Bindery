@@ -33,15 +33,35 @@ public final class BinderyContext: @unchecked Sendable {
             return top
         }
     }
+
+    /// Presents a view controller over the top-most one. Throws if there is no window yet.
+    @MainActor public func present(_ viewController: UIViewController, animated: Bool = true) async throws {
+        guard let top = topViewController else {
+            throw BinderyError(code: "noWindow", message: "There is no active window to present on.")
+        }
+        await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
+            top.present(viewController, animated: animated) { c.resume() }
+        }
+    }
+
+    /// Dismisses a view controller presented through the context.
+    @MainActor public func dismiss(_ viewController: UIViewController, animated: Bool = true) async {
+        await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
+            viewController.dismiss(animated: animated) { c.resume() }
+        }
+    }
     #endif
 }
 
 /// Optional protocol for handlers that need lifecycle hooks. The host app forwards the events
 /// (one line per hook, or none with Bindery.Maui).
+/// `onStart` runs when the module registers; the other hooks run on the main thread.
 public protocol BinderyLifecycleObserver: AnyObject {
     func onStart()
+    /// Return true if the URL was handled.
     func openURL(_ url: URL) -> Bool
     func didRegisterForRemoteNotifications(deviceToken: Data)
+    func didFailToRegisterForRemoteNotifications(message: String)
     func didReceiveRemoteNotification(_ userInfo: [AnyHashable: Any])
 }
 
@@ -49,5 +69,6 @@ public extension BinderyLifecycleObserver {
     func onStart() {}
     func openURL(_ url: URL) -> Bool { false }
     func didRegisterForRemoteNotifications(deviceToken: Data) {}
+    func didFailToRegisterForRemoteNotifications(message: String) {}
     func didReceiveRemoteNotification(_ userInfo: [AnyHashable: Any]) {}
 }

@@ -1,14 +1,21 @@
 import Foundation
+import UIKit
 import BinderyCore
 
 /// Native implementation of `Contoso.Greeter.IGreeterService` (`contoso.greeter/greeter`).
 /// This file is yours: Bindery created it once and will never change it.
-final class GreeterService: GreeterServiceProtocol {
+final class GreeterService: GreeterServiceProtocol, BinderyLifecycleObserver, @unchecked Sendable {
     private let context: BinderyContext
+    private let lock = NSLock()
+    private var handlersCancelled: Int32 = 0
+    private var streamsStopped: Int32 = 0
+    private var lastURL: String?
 
     init(context: BinderyContext) {
         self.context = context
     }
+
+    // MARK: Request/response
 
     func greet(request: GreetingRequest) async throws -> Greeting {
         let salutation: String
@@ -41,5 +48,100 @@ final class GreeterService: GreeterServiceProtocol {
 
     func echo(value: AllTypes) async throws -> AllTypes {
         value
+    }
+
+    // MARK: Events
+
+    func count(count: Int32) -> AsyncThrowingStream<Int32, Error> {
+        AsyncThrowingStream { continuation in
+            for i in 0..<count { continuation.yield(i) }
+            continuation.finish()
+        }
+    }
+
+    func failingCount(failAfter: Int32) -> AsyncThrowingStream<Int32, Error> {
+        AsyncThrowingStream { continuation in
+            for i in 0..<failAfter { continuation.yield(i) }
+            continuation.finish(throwing: BinderyError(code: "streamFailed", message: "failed after \(failAfter) items"))
+        }
+    }
+
+    func tick(intervalMs: Int32) -> AsyncThrowingStream<Int32, Error> {
+        AsyncThrowingStream { continuation in
+            let producer = Task {
+                var i: Int32 = 0
+                while !Task.isCancelled {
+                    continuation.yield(i)
+                    i += 1
+                    try? await Task.sleep(nanoseconds: UInt64(intervalMs) * 1_000_000)
+                }
+            }
+            continuation.onTermination = { [self] reason in
+                producer.cancel()
+                if case .cancelled = reason { lock.withLock { streamsStopped += 1 } }
+            }
+        }
+    }
+
+    // MARK: Cancellation
+
+    func waitForCancellation() async throws {
+        do {
+            try await Task.sleep(nanoseconds: 60 * 1_000_000_000)
+        } catch is CancellationError {
+            lock.withLock { handlersCancelled += 1 }
+            throw CancellationError()
+        }
+    }
+
+    func cancellationReport() async throws -> CancellationReport {
+        lock.withLock { CancellationReport(handlersCancelled: handlersCancelled, streamsStopped: streamsStopped) }
+    }
+
+    // MARK: Reverse services
+
+    func greetCurrentUser() async throws -> String {
+        let name = try await GreeterHostClient.shared.getUserName()
+        return "Hello, \(name)!"
+    }
+
+    func checkedDouble(value: Int32) async throws -> Int32 {
+        // A typed error thrown by the .NET host arrives here as BinderyError and goes back unchanged.
+        let validated = try await GreeterHostClient.shared.validate(value: value)
+        return validated * 2
+    }
+
+    // MARK: Threading and UI context
+
+    @MainActor func isOnMainThread() async throws -> Bool {
+        Thread.isMainThread
+    }
+
+    func isOnMainThreadUnannotated() async throws -> Bool {
+        Thread.isMainThread
+    }
+
+    @MainActor func presentAndDismiss(title: String) async throws -> String {
+        let controller = UIViewController()
+        controller.title = title
+        controller.view.backgroundColor = .systemTeal
+        try await context.present(controller, animated: false)
+        guard context.topViewController === controller else {
+            throw BinderyError(code: "notPresented", message: "the controller is not the top-most one")
+        }
+        await context.dismiss(controller, animated: false)
+        return controller.title ?? ""
+    }
+
+    // MARK: Lifecycle
+
+    func openURL(_ url: URL) -> Bool {
+        guard url.scheme == "greeter" else { return false }
+        lock.withLock { lastURL = url.absoluteString }
+        return true
+    }
+
+    func lastOpenedUrl() async throws -> String? {
+        lock.withLock { lastURL }
     }
 }

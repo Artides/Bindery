@@ -1,0 +1,95 @@
+# Bindery — Piano di implementazione e avanzamento
+
+Roadmap del [design](design.md) (§7), con lo stato di ogni criterio. L'MVP coincide con M4. Aggiornare questo file alla chiusura di ogni criterio; il dettaglio delle verifiche sta nelle note di esito di ogni milestone.
+
+Legenda: `[x]` completato e verificato · `[~]` completato con una riserva (vedi nota) · `[ ]` da fare.
+
+## Stato
+
+| Milestone | Stato | Esito |
+| --- | --- | --- |
+| M0 — Spike interop | ✅ Completata | [m0-esito.md](m0-esito.md) |
+| M1 — Fetta verticale iOS | ✅ Completata | [m1-esito.md](m1-esito.md) |
+| M2 — Comunicazione completa iOS | ✅ Completata, una decisione aperta | [m2-esito.md](m2-esito.md) |
+| M3 — Dipendenze e packaging iOS | ⏭️ **Prossima** | — |
+| M4 — Android (fine dell'MVP) | Da fare | — |
+| M5 — Consolidamento | Da fare | — |
+
+**Punto attuale:** M2 chiusa il 3 dicembre 2026. Si riparte da M3.
+
+## Decisioni aperte
+
+- [ ] **Contropressione degli eventi** (da M2): §4.3 scarta gli eventi oltre `EventBufferCapacity`, il criterio M2 chiede 1.000 eventi completi. Proposta: crediti dal lato .NET. Da decidere prima di M4, perché cambia il protocollo. Vedi [m2-esito.md](m2-esito.md#punti-da-decidere).
+- [ ] **Push in MAUI** (da M2): MAUI 11 non espone eventi push su iOS, quindi restano una riga per hook anche con Bindery.Maui. Accettare o cercare un'alternativa.
+
+## M0 — Spike interop ✅
+
+- [x] 10.000 messaggi C# → Swift → C# identici: Debug sul simulatore, Release CoreCLR, `PublishAot`
+- [~] Release e NativeAOT su **dispositivo**: compilano e linkano; esecuzione da verificare a mano (nessun dispositivo collegato)
+- [x] Callback `[UnmanagedCallersOnly]` dal main thread e da un thread in background
+- [x] Due framework Swift (core e modulo), registrazione tramite funzione C
+- [x] Class library non-binding impacchettata e consumata da un'app separata (con correzione dell'assunzione 3)
+- [x] Variante statica: non necessaria, la dinamica funziona
+- [x] Android API 28 e API 37: C# → Kotlin e callback con `RegisterNatives`, Debug e Release con trimming e R8
+- [x] Nota di esito: D1–D5 confermate, si prosegue
+
+## M1 — Fetta verticale iOS ✅
+
+- [x] Da un clone pulito `dotnet build` genera Swift e C#, compila framework e app; il proxy restituisce il valore dell'handler
+- [x] Cambiare la firma nel contratto fa fallire la compilazione Swift
+- [x] Errore dell'handler → `NativeServiceException` con lo stesso codice; stub → `NativeMethodNotImplementedException`
+- [x] BND1001 per un tipo non supportato, BND1003 per un metodo sincrono
+- [x] Unit test: codec C# per ogni tipo, protocollo, correlazione, IR e codice generato contro file di riferimento
+- [~] `PublishAot` e `TrimMode=full` senza avvisi: verificato in compilazione; esecuzione NativeAOT su dispositivo da fare a mano
+- [~] BND3001 sul target iOS fuori da macOS: verificato simulando l'host (`-p:BinderyHostIsMac=false`), non su una macchina Linux
+
+## M2 — Comunicazione completa iOS ✅
+
+- [~] 1.000 eventi completi e in ordine: passa con `EventBufferCapacity` ≥ 1.000; con il valore predefinito (64) un produttore a raffica perde eventi → decisione aperta
+- [x] La cancellazione ferma il flusso nativo; un errore nativo chiude il flusso con l'eccezione corrispondente
+- [x] Il token cancellato arriva all'handler Swift; `OperationCanceledException` in C#
+- [x] 100 richieste concorrenti, ciascuna con la propria risposta
+- [x] Servizio inverso chiamato da Swift durante una richiesta, con risultato o errore tipizzato
+- [x] View controller presentato tramite il contesto, da app MAUI e da app .NET for iOS
+- [x] Hook di apertura URL consegnato; nell'app MAUI lo collega Bindery.Maui senza codice nell'app
+- [x] `[MainThread]` eseguito sul main thread
+- [x] Chiudere il contenitore DI con richieste pendenti produce `ObjectDisposedException`
+- [x] 100.000 messaggi senza crescita della memoria oltre la soglia
+- [x] Test Swift di codifica e decodifica per ogni riga della tabella dei tipi
+
+## M3 — Dipendenze e packaging iOS ⏭️
+
+Già presente dalle milestone precedenti, ma non ancora verificato: il generatore del progetto Xcode supporta XCFramework e Swift Package dichiarati in `bindery.json`; il privacy manifest del modulo viene generato; il controllo BND3002 esiste nei target.
+
+- [ ] `dotnet bindery add ios` importa un XCFramework statico e uno dinamico, usati dall'handler; una dipendenza Swift Package Manager viene risolta e compilata
+- [ ] `dotnet pack` produce un pacchetto; un'app separata con il solo `PackageReference`, senza CLI, compila e funziona su simulatore e dispositivo
+- [ ] `init`, `generate`, `sync`, `add`, `doctor` come Global Tool e Local Tool, con `--project`, `--framework`, `--configuration`, `--platform`, `--verbose`, `--output`
+- [ ] `--dry-run` non scrive alcun file
+- [ ] `sync` confronta i contratti con git: elenca servizi, metodi e DTO aggiunti, rimossi o modificati, segnala i breaking change e gli handler da aggiornare; i file utente restano identici
+- [ ] `doctor` segnala con BND5xxx l'assenza di Xcode, workload o JDK
+- [ ] Il privacy manifest del modulo è nel bundle dell'app compilata
+- [ ] `dotnet pack` su Linux fallisce con BND3002
+
+## M4 — Android (fine dell'MVP)
+
+Già presente: lo spike Android di M0 (`spikes/m0/android*`); in `Bindery.Runtime` e nell'Engine ci sono solo segnaposto (`AndroidTransport`, `KotlinGenerator`).
+
+- [ ] La suite di M1–M3 passa su Android: API 28 e versione corrente, un dispositivo arm64, Debug e Release con trimming e R8
+- [ ] AAR locale e artefatto Maven con dipendenze transitive AndroidX, senza classi duplicate
+- [ ] Ritorno da un'attività esterna e richiesta di un permesso tramite il contesto, senza codice nell'app; nell'app MAUI Bindery.Maui inoltra i nuovi intent
+- [ ] Un solo pacchetto prodotto su macOS, consumato da un'app separata su entrambe le piattaforme
+- [ ] Verifica manuale: breakpoint in Swift e in Kotlin durante il debug dell'app .NET
+- [ ] Gli otto punti della Definition of Success dimostrati da un esempio con un SDK reale
+
+## M5 — Consolidamento
+
+- [ ] Due pacchetti Bindery convivono nella stessa app su entrambe le piattaforme
+- [ ] Lo stesso SDK portato da due pacchetti produce BND4004; con il pacchetto carrier la build passa
+- [ ] Modalità con SDK fornito dal consumatore, incluso il linkage statico su iOS
+- [ ] Verifica manuale: validazione App Store Connect (privacy manifest nel report) e controllo delle pagine da 16 KB di Google Play
+- [ ] Documentazione: guida introduttiva, riferimento di contratti e tipi, guida al packaging, diagnostiche, risoluzione dei problemi; due esempi, con e senza MAUI
+
+## Verifiche manuali in sospeso
+
+- [ ] Esecuzione su un iPhone fisico: Release CoreCLR e NativeAOT (M0, M1)
+- [ ] BND3001 / BND3002 su una macchina Linux reale (M1, M3)

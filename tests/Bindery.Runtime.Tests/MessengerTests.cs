@@ -142,6 +142,24 @@ public class MessengerTests
     }
 
     [Fact]
+    public async Task SlowConsumerLosesTheOldestEvents()
+    {
+        var t = new FakeTransport();
+        using var m = FakeTransport.Messenger(t, options: new BinderyOptions { EventBufferCapacity = 4 });
+        await using var e = m.StreamAsync("s/x", "burst", null, BinderyJson.ReadInt32, Ct).GetAsyncEnumerator(Ct);
+        var first = e.MoveNextAsync(); // starts the call
+        long id = Header(t.Next()).Id;
+        for (int i = 0; i < 10; i++) t.Deliver($$"""{"v":1,"t":"evt","id":{{id}},"p":{{i}}}""");
+        t.Deliver($$"""{"v":1,"t":"end","id":{{id}},"s":"ok"}""");
+        var received = new List<int>();
+        for (bool more = await first; more; more = await e.MoveNextAsync()) received.Add(e.Current);
+        // The pending first MoveNext can take an item or two while the burst arrives; the newest four always survive.
+        Assert.Equal([6, 7, 8, 9], received.TakeLast(4));
+        Assert.True(received.Count < 10, $"nothing was dropped: {string.Join(",", received)}");
+        Assert.Equal(received.Order(), received);
+    }
+
+    [Fact]
     public async Task StreamEarlyExitSendsCancel()
     {
         var t = new FakeTransport();
