@@ -1,3 +1,5 @@
+using Bindery;
+using Contoso.Greeter.Samples;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Contoso.Greeter.App;
@@ -5,12 +7,24 @@ namespace Contoso.Greeter.App;
 [Register("AppDelegate")]
 public sealed class AppDelegate : UIApplicationDelegate
 {
-    public static IServiceProvider Services { get; } = new ServiceCollection().AddContosoGreeter().BuildServiceProvider();
+    public static ServiceProvider Services { get; } = new ServiceCollection()
+        // The self-test bursts 1,000 events at once: above the default 64, the oldest would be dropped (§4.3).
+        .AddBindery(o => o.EventBufferCapacity = 2048)
+        .AddContosoGreeter()
+        .AddManagedService<IGreeterHost, GreeterHost>()
+        .BuildServiceProvider();
 
     public override bool FinishedLaunching(UIApplication application, NSDictionary? launchOptions) => true;
 
     public override UISceneConfiguration GetConfiguration(UIApplication application, UISceneSession connectingSceneSession, UISceneConnectionOptions options)
         => new("Default Configuration", connectingSceneSession.Role);
+
+    // Push hooks: one line each (not exercised by the simulator self-test).
+    public override void RegisteredForRemoteNotifications(UIApplication application, NSData deviceToken)
+        => _ = BinderyLifecycle.RegisteredForRemoteNotificationsAsync(deviceToken);
+
+    public override void FailedToRegisterForRemoteNotifications(UIApplication application, NSError error)
+        => _ = BinderyLifecycle.FailedToRegisterForRemoteNotificationsAsync(error);
 }
 
 [Register("SceneDelegate")]
@@ -22,6 +36,7 @@ public sealed class SceneDelegate : UIResponder, IUIWindowSceneDelegate
     [Export("scene:willConnectToSession:options:")]
     public void WillConnect(UIScene scene, UISceneSession session, UISceneConnectionOptions connectionOptions)
     {
+        BinderyLifecycle.OpenUrlContexts(connectionOptions.UrlContexts); // URL at cold launch
         if (scene is not UIWindowScene windowScene) return;
         var label = new UILabel
         {
@@ -37,9 +52,13 @@ public sealed class SceneDelegate : UIResponder, IUIWindowSceneDelegate
         var greeter = AppDelegate.Services.GetRequiredService<IGreeterService>();
         _ = Task.Run(async () =>
         {
-            bool ok = await SelfTests.RunAsync(greeter);
+            bool ok = await SelfTests.RunAsync(greeter, AppDelegate.Services.DisposeAsync, SystemUrl.OpenAsync);
             label.BeginInvokeOnMainThread(() => label.Text = ok ? "All self-tests passed" : "Self-tests FAILED (see console)");
             if (exitWhenDone) Environment.Exit(ok ? 0 : 1);
         });
     }
+
+    [Export("scene:openURLContexts:")]
+    public void OpenUrlContexts(UIScene scene, NSSet<UIOpenUrlContext> urlContexts)
+        => BinderyLifecycle.OpenUrlContexts(urlContexts); // the one-line hook
 }

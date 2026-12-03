@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Optional adapter (§4.5): forwards MAUI lifecycle events to Bindery, with no hook code in the app. -->
+  <PropertyGroup>
+    <TargetFrameworks>net11.0-ios</TargetFrameworks>
+    <UseMaui>true</UseMaui>
+    <SingleProject>true</SingleProject>
+    <!-- Only Microsoft.Maui.Core is needed, not Controls. -->
+    <SkipValidateMauiImplicitPackageReferences>true</SkipValidateMauiImplicitPackageReferences>
+    <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
+    <PackageId>Bindery.Maui</PackageId>
+    <Description>Connects .NET MAUI lifecycle events (URLs, push notifications) to Bindery native handlers.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="buildTransitive/Bindery.Maui.targets" Pack="true" PackagePath="buildTransitive/" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Bindery.Runtime/Bindery.Runtime.csproj" />
+    <PackageReference Include="Microsoft.Maui.Core" Version="$(MauiVersion)" />
+  </ItemGroup>
+</Project>

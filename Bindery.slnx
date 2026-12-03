@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Bindery.Engine/Bindery.Engine.csproj" />
+    <Project Path="src/Bindery.Maui/Bindery.Maui.csproj" />
     <Project Path="src/Bindery.Runtime/Bindery.Runtime.csproj" />
   </Folder>
   <Folder Name="/src/Bindery.Sdk/">
@@ -15,10 +16,13 @@
   <Folder Name="/samples/Greeter/">
     <Project Path="samples/Greeter/Contoso.Greeter/Contoso.Greeter.csproj" />
     <Project Path="samples/Greeter/Contoso.Greeter.App/Contoso.Greeter.App.csproj" />
+    <Project Path="samples/Greeter/Contoso.Greeter.MauiApp/Contoso.Greeter.MauiApp.csproj" />
   </Folder>
   <Folder Name="/docs/">
+    <File Path="docs/piano.md" />
     <File Path="docs/design.md" />
     <File Path="docs/m0-esito.md" />
     <File Path="docs/m1-esito.md" />
+    <File Path="docs/m2-esito.md" />
   </Folder>
 </Solution>

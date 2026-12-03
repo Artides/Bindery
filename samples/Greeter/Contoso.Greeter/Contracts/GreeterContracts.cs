@@ -18,6 +18,60 @@ public interface IGreeterService
 
     /// <summary>Returns its argument: exercises every type of the MVP table across the boundary.</summary>
     Task<AllTypes> EchoAsync(AllTypes value);
+
+    // ---- events
+
+    /// <summary>Yields 0..count-1.</summary>
+    IAsyncEnumerable<int> CountAsync(int count, CancellationToken cancellationToken);
+
+    /// <summary>Yields 0..failAfter-1, then fails with code "streamFailed".</summary>
+    IAsyncEnumerable<int> FailingCountAsync(int failAfter, CancellationToken cancellationToken);
+
+    /// <summary>Never ends: yields a tick every <paramref name="intervalMs"/> until cancelled.</summary>
+    IAsyncEnumerable<int> TickAsync(int intervalMs, CancellationToken cancellationToken);
+
+    // ---- cancellation
+
+    /// <summary>Waits until the call is cancelled (or a minute passes).</summary>
+    Task WaitForCancellationAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>How many times the Swift side observed a cancellation.</summary>
+    Task<CancellationReport> CancellationReportAsync();
+
+    // ---- reverse services: the handler calls IGreeterHost while serving the request
+
+    Task<string> GreetCurrentUserAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Asks the host to validate the value, then doubles it; the host's typed error comes back through Swift.</summary>
+    Task<int> CheckedDoubleAsync(int value);
+
+    // ---- threading and UI context
+
+    [MainThread]
+    Task<bool> IsOnMainThreadAsync();
+
+    Task<bool> IsOnMainThreadUnannotatedAsync();
+
+    /// <summary>Presents a view controller titled <paramref name="title"/> through the context, then dismisses it.</summary>
+    [MainThread]
+    Task<string> PresentAndDismissAsync(string title);
+
+    // ---- lifecycle
+
+    /// <summary>The last URL delivered to the handler through BinderyLifecycle.</summary>
+    Task<string?> LastOpenedUrlAsync();
+}
+
+public sealed record CancellationReport(int HandlersCancelled, int StreamsStopped);
+
+/// <summary>Implemented in C# by the host app, called from Swift and Kotlin.</summary>
+[ManagedService("host")]
+public interface IGreeterHost
+{
+    Task<string> GetUserNameAsync(CancellationToken cancellationToken);
+
+    /// <summary>Throws NativeServiceException("negative") for negative values.</summary>
+    Task<int> ValidateAsync(int value);
 }
 
 public enum Mood { Neutral, Happy, Grumpy }
