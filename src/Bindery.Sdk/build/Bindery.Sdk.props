@@ -1,0 +1,16 @@
+<Project>
+  <!-- Bindery.Sdk: development-time package for integration projects (PrivateAssets=all). -->
+  <PropertyGroup>
+    <BinderyEnabled Condition="'$(BinderyEnabled)' == ''">true</BinderyEnabled>
+    <BinderySdkDirectory>$(MSBuildThisFileDirectory)</BinderySdkDirectory>
+    <!-- The generated module registration uses LibraryImport. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Native sources are not C#: keep them out of the default globs, but visible in the IDE. -->
+    <Compile Remove="native/**" />
+    <None Remove="native/**" />
+    <None Include="native/**" Exclude="native/**/build/**;native/**/.gradle/**;native/**/.bindery/**;native/**/*.xcodeproj/**/xcuserdata/**" Visible="true" />
+    <None Include="bindery.json" Condition="Exists('bindery.json')" />
+  </ItemGroup>
+</Project>

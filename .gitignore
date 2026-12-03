@@ -424,3 +424,60 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+## Bindery
+# Build outputs (dotnet pack, native core builds)
+artifacts/
+
+# Generated native code: rewritten at every build (D17). The generated .xcodeproj IS committed.
+**/native/**/Generated/
+**/native/**/generated/
+# BinderyCore.xcframework expanded from the Bindery.Runtime package
+**/native/**/.bindery/
+
+# M0 spike outputs
+spikes/m0/apple/out/
+spikes/m0/ios/feed/
+
+# Xcode: per-user state and build products (shared schemes in xcshareddata/ are committed)
+xcuserdata/
+*.xcuserstate
+DerivedData/
+**/native/**/build/
+*.dSYM/
+*.dSYM.zip
+*.ipa
+*.xcarchive/
+
+# Swift Package Manager caches (Package.resolved is committed)
+.build/
+.swiftpm/
+
+# Android / Gradle / Kotlin
+**/android/**/build/
+.gradle/
+.kotlin/
+.cxx/
+.externalNativeBuild/
+captures/
+local.properties
+*.apk
+*.aab
+*.ap_
+
+# Signing material: never commit
+*.keystore
+*.jks
+*.p12
+*.p8
+*.cer
+*.mobileprovision
+*.provisionprofile
+
+# IDE and OS
+.idea/
+.fleet/
+*.swp
+*~
+.DS_Store
+*.orig

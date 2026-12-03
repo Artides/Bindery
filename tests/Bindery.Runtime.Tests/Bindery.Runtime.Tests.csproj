@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../src/Bindery.Runtime/Bindery.Runtime.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,18 @@
+<Project>
+  <!--
+    Packs the NativeReference items of a plain (non-binding) library into the .resources sidecar
+    that the .NET for iOS build expands in the consuming app and that 'pack' puts in the nupkg.
+    The workload wires this task only into binding projects (M0, assumption 3).
+  -->
+  <Target Name="BinderyCreateNativeResourcePackage" AfterTargets="CoreCompile"
+          Condition="'@(NativeReference)' != '' And '$(IsBindingProject)' != 'true' And '$(OutputType)' == 'Library'"
+          Inputs="$(MSBuildProjectFullPath);@(NativeReference->'%(FullPath)/Info.plist')"
+          Outputs="$(BindingResourcePath).stamp">
+    <CreateBindingResourcePackage NativeReferences="@(NativeReference)" BindingResourcePath="$(BindingResourcePath)"
+                                  Compress="auto" IntermediateOutputPath="$(IntermediateOutputPath)" />
+    <Touch AlwaysCreate="true" Files="$(BindingResourcePath).stamp" />
+    <ItemGroup>
+      <FileWrites Include="$(BindingResourcePath).stamp;$(BindingResourcePath).zip" />
+    </ItemGroup>
+  </Target>
+</Project>

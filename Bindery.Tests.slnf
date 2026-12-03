@@ -1,0 +1,9 @@
+{
+  "solution": {
+    "path": "Bindery.slnx",
+    "projects": [
+      "tests/Bindery.Engine.Tests/Bindery.Engine.Tests.csproj",
+      "tests/Bindery.Runtime.Tests/Bindery.Runtime.Tests.csproj"
+    ]
+  }
+}

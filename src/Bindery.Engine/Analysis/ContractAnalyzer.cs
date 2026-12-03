@@ -1,0 +1,394 @@
+using System.Collections.Immutable;
+using Bindery.Engine.Model;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using TypeKind = Bindery.Engine.Model.TypeKind;
+using MethodKind = Bindery.Engine.Model.MethodKind;
+
+namespace Bindery.Engine.Analysis;
+
+public sealed record AnalysisInput(
+    string PackageId,
+    string? PrefixOverride,
+    string? ModuleNameOverride,
+    string RootNamespace,
+    IReadOnlyList<string> SourceFiles,
+    IReadOnlyList<string> References,
+    IReadOnlyList<string> Defines,
+    bool NullableEnabled = true,
+    IReadOnlyDictionary<string, string>? InMemorySources = null);
+
+/// <summary>Reads the C# contracts with Roslyn and builds the IR (§5.3). Produces BND1xxx diagnostics.</summary>
+public sealed class ContractAnalyzer
+{
+    private const string NativeServiceAttr = "Bindery.NativeServiceAttribute";
+    private const string ManagedServiceAttr = "Bindery.ManagedServiceAttribute";
+    private const string NativeMethodAttr = "Bindery.NativeMethodAttribute";
+    private const string MainThreadAttr = "Bindery.MainThreadAttribute";
+    private const string ModuleAttr = "Bindery.BinderyModuleAttribute";
+
+    private readonly DiagnosticBag _diagnostics;
+    private readonly Dictionary<string, DtoModel?> _dtos = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, EnumModel> _enums = new(StringComparer.Ordinal);
+    private Compilation _compilation = null!;
+
+    public ContractAnalyzer(DiagnosticBag diagnostics) => _diagnostics = diagnostics;
+
+    public static Compilation CreateCompilation(AnalysisInput input)
+    {
+        var parse = new CSharpParseOptions(LanguageVersion.Preview, preprocessorSymbols: input.Defines);
+        var trees = new List<SyntaxTree>();
+        foreach (var file in input.SourceFiles)
+            trees.Add(CSharpSyntaxTree.ParseText(File.ReadAllText(file), parse, path: file));
+        if (input.InMemorySources is not null)
+            foreach (var (path, text) in input.InMemorySources)
+                trees.Add(CSharpSyntaxTree.ParseText(text, parse, path: path));
+        var refs = input.References.Where(File.Exists).Select(r => MetadataReference.CreateFromFile(r));
+        var options = new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary,
+            nullableContextOptions: input.NullableEnabled ? NullableContextOptions.Enable : NullableContextOptions.Disable);
+        return CSharpCompilation.Create("BinderyContracts", trees, refs, options);
+    }
+
+    public ModuleModel? Analyze(AnalysisInput input) => Analyze(input, CreateCompilation(input));
+
+    public ModuleModel? Analyze(AnalysisInput input, Compilation compilation)
+    {
+        _compilation = compilation;
+        if (compilation.GetTypeByMetadataName(NativeServiceAttr) is null)
+        {
+            _diagnostics.Error(Codes.RuntimeNotFound, "Bindery.Runtime is not referenced: the contract attributes cannot be resolved.");
+            return null;
+        }
+        if (!input.NullableEnabled)
+            _diagnostics.Warning(Codes.NullableDisabled, "Nullable annotations are disabled: reference types in contracts are treated as non-nullable. Enable <Nullable>enable</Nullable>.");
+
+        string prefix = input.PrefixOverride ?? ReadPrefixAttribute(compilation) ?? input.PackageId.ToLowerInvariant();
+        if (!Naming.IsValidId(prefix))
+            _diagnostics.Error(Codes.InvalidName, $"Service ID prefix '{prefix}' may contain only ASCII letters, digits, '.', '-' and '_'.");
+
+        var services = new List<ServiceModel>();
+        foreach (var type in AllTypes(compilation.Assembly.GlobalNamespace))
+        {
+            if (type.TypeKind != Microsoft.CodeAnalysis.TypeKind.Interface) continue;
+            var native = Attribute(type, NativeServiceAttr);
+            var managed = Attribute(type, ManagedServiceAttr);
+            if (native is null && managed is null) continue;
+            if (native is not null && managed is not null)
+            {
+                _diagnostics.Error(Codes.InvalidContract, $"{type.Name} cannot be both [NativeService] and [ManagedService].", Loc(type));
+                continue;
+            }
+            var kind = native is not null ? ServiceKind.Native : ServiceKind.Managed;
+            string name = (native ?? managed)!.ConstructorArguments.FirstOrDefault().Value as string ?? "";
+            if (AnalyzeService(type, kind, name, prefix) is { } service) services.Add(service);
+        }
+
+        foreach (var group in services.GroupBy(s => s.Id).Where(g => g.Count() > 1))
+            _diagnostics.Error(Codes.DuplicateService, $"Service ID '{group.Key}' is declared by {string.Join(", ", group.Select(s => s.InterfaceName))}.");
+
+        var dtos = _dtos.Values.Where(d => d is not null).Cast<DtoModel>().OrderBy(d => d.Name, StringComparer.Ordinal).ToImmutableArray();
+        var enums = _enums.Values.OrderBy(e => e.Name, StringComparer.Ordinal).ToImmutableArray();
+        foreach (var group in dtos.Select(d => (d.Name, d.FullName)).Concat(enums.Select(e => (e.Name, e.FullName)))
+                     .GroupBy(x => x.Name).Where(g => g.Count() > 1))
+            _diagnostics.Error(Codes.DuplicateTypeName,
+                $"Type name '{group.Key}' is used by {string.Join(", ", group.Select(x => x.FullName))}: native code has no namespaces, rename one of them.");
+
+        return new ModuleModel(
+            input.PackageId, prefix, input.ModuleNameOverride ?? Naming.ModuleName(input.PackageId), input.RootNamespace,
+            services.OrderBy(s => s.Id, StringComparer.Ordinal).ToImmutableArray(), dtos, enums);
+    }
+
+    private ServiceModel? AnalyzeService(INamedTypeSymbol type, ServiceKind kind, string name, string prefix)
+    {
+        bool ok = true;
+        if (!Naming.IsValidId(name) || name.Contains('/'))
+        {
+            _diagnostics.Error(Codes.InvalidName, $"Service name '{name}' of {type.Name} may contain only ASCII letters, digits, '.', '-' and '_'.", Loc(type));
+            ok = false;
+        }
+        if (type.IsGenericType || type.AllInterfaces.Length > 0)
+        {
+            _diagnostics.Error(Codes.InvalidContract, $"{type.Name}: contract interfaces cannot be generic or inherit other interfaces.", Loc(type));
+            ok = false;
+        }
+        bool serviceMainThread = Attribute(type, MainThreadAttr) is not null;
+
+        var methods = new List<MethodModel>();
+        foreach (var member in type.GetMembers())
+        {
+            if (member is IMethodSymbol { MethodKind: Microsoft.CodeAnalysis.MethodKind.Ordinary } m && !m.IsStatic)
+            {
+                if (AnalyzeMethod(type, m, kind, serviceMainThread) is { } model) methods.Add(model);
+                else ok = false;
+            }
+            else if (member is IMethodSymbol { MethodKind: not Microsoft.CodeAnalysis.MethodKind.Ordinary }) continue; // accessors
+            else
+            {
+                _diagnostics.Error(Codes.NonMethodMember, $"{type.Name}.{member.Name}: contracts may contain only instance methods.", Loc(member));
+                ok = false;
+            }
+        }
+        foreach (var group in methods.GroupBy(m => m.Id).Where(g => g.Count() > 1))
+        {
+            _diagnostics.Error(Codes.DuplicateMethod, $"{type.Name}: Method ID '{group.Key}' is used more than once (overloads are not supported).", Loc(type));
+            ok = false;
+        }
+        if (!ok) return null;
+        return new ServiceModel(kind, name, $"{prefix}/{name}", type.Name, type.ToDisplayString(),
+            type.ContainingNamespace.IsGlobalNamespace ? "" : type.ContainingNamespace.ToDisplayString(),
+            methods.ToImmutableArray());
+    }
+
+    private MethodModel? AnalyzeMethod(INamedTypeSymbol service, IMethodSymbol m, ServiceKind kind, bool serviceMainThread)
+    {
+        string where = $"{service.Name}.{m.Name}";
+        if (m.IsGenericMethod)
+        {
+            _diagnostics.Error(Codes.InvalidParameter, $"{where}: generic methods are not supported.", Loc(m));
+            return null;
+        }
+        if (!m.IsAbstract)
+        {
+            _diagnostics.Error(Codes.InvalidContract, $"{where}: default interface implementations are not supported.", Loc(m));
+            return null;
+        }
+
+        // Return type: Task, Task<T> or IAsyncEnumerable<T> (D6, D7).
+        MethodKind methodKind;
+        TypeRef? result = null;
+        var ret = m.ReturnType as INamedTypeSymbol;
+        string retName = ret?.OriginalDefinition.ToDisplayString() ?? "";
+        switch (retName)
+        {
+            case "System.Threading.Tasks.Task":
+                methodKind = MethodKind.Void;
+                break;
+            case "System.Threading.Tasks.Task<TResult>":
+                methodKind = MethodKind.Value;
+                result = MapType(ret!.TypeArguments[0], m, where + " (return)");
+                if (result is null) return null;
+                break;
+            case "System.Collections.Generic.IAsyncEnumerable<T>":
+                if (kind == ServiceKind.Managed)
+                {
+                    _diagnostics.Error(Codes.ManagedStream, $"{where}: [ManagedService] methods cannot return IAsyncEnumerable<T> in this version.", Loc(m));
+                    return null;
+                }
+                methodKind = MethodKind.Stream;
+                result = MapType(ret!.TypeArguments[0], m, where + " (element)");
+                if (result is null) return null;
+                break;
+            default:
+                _diagnostics.Error(Codes.SynchronousMethod,
+                    $"{where}: contract methods must return Task, Task<T> or IAsyncEnumerable<T> (found {m.ReturnType.ToDisplayString()}). Synchronous calls would block or deadlock on the main thread.", Loc(m));
+                return null;
+        }
+
+        // Parameters; CancellationToken optional and last.
+        var parameters = ImmutableArray.CreateBuilder<ParameterModel>();
+        bool hasToken = false;
+        for (int i = 0; i < m.Parameters.Length; i++)
+        {
+            var p = m.Parameters[i];
+            if (p.RefKind != RefKind.None || p.IsParams)
+            {
+                _diagnostics.Error(Codes.InvalidParameter, $"{where}: parameter '{p.Name}' cannot be ref, out, in or params.", Loc(p));
+                return null;
+            }
+            if (p.Type.ToDisplayString() == "System.Threading.CancellationToken")
+            {
+                if (i != m.Parameters.Length - 1 || hasToken)
+                {
+                    _diagnostics.Error(Codes.CancellationTokenPosition, $"{where}: CancellationToken must be the last parameter and appear once.", Loc(p));
+                    return null;
+                }
+                hasToken = true;
+                continue;
+            }
+            var t = MapType(p.Type, p, $"{where}({p.Name})");
+            if (t is null) return null;
+            parameters.Add(new ParameterModel(p.Name, t));
+        }
+
+        string id = Attribute(m, NativeMethodAttr)?.ConstructorArguments.FirstOrDefault().Value as string
+                    ?? Naming.CamelCase(Naming.WithoutAsyncSuffix(m.Name));
+        if (!Naming.IsValidId(id) || id.Contains('/'))
+        {
+            _diagnostics.Error(Codes.InvalidName, $"{where}: Method ID '{id}' may contain only ASCII letters, digits, '.', '-' and '_'.", Loc(m));
+            return null;
+        }
+        bool mainThread = serviceMainThread || Attribute(m, MainThreadAttr) is not null;
+        return new MethodModel(m.Name, id, methodKind, result, parameters.ToImmutable(), hasToken, mainThread);
+    }
+
+    private TypeRef? MapType(ITypeSymbol type, ISymbol owner, string where)
+    {
+        bool nullable = false;
+        if (type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } n)
+        {
+            nullable = true;
+            type = n.TypeArguments[0];
+        }
+        else if (type.IsReferenceType && type.NullableAnnotation == NullableAnnotation.Annotated)
+            nullable = true;
+
+        TypeRef? Simple(TypeKind k) => new(k, nullable);
+
+        switch (type.SpecialType)
+        {
+            case SpecialType.System_Boolean: return Simple(TypeKind.Bool);
+            case SpecialType.System_String: return Simple(TypeKind.String);
+            case SpecialType.System_Int32: return Simple(TypeKind.Int32);
+            case SpecialType.System_Int64: return Simple(TypeKind.Int64);
+            case SpecialType.System_Single: return Simple(TypeKind.Single);
+            case SpecialType.System_Double: return Simple(TypeKind.Double);
+            case SpecialType.System_Decimal: return Simple(TypeKind.Decimal);
+            case SpecialType.System_DateTime: return Simple(TypeKind.DateTime);
+        }
+
+        if (type is IArrayTypeSymbol array)
+        {
+            if (array.Rank != 1) return Unsupported(type, owner, where);
+            if (array.ElementType.SpecialType == SpecialType.System_Byte) return Simple(TypeKind.Bytes);
+            var element = MapType(array.ElementType, owner, where);
+            return element is null ? null : new TypeRef(TypeKind.List, nullable, Element: element) { CollectionShape = "Array" };
+        }
+
+        string full = type.OriginalDefinition.ToDisplayString();
+        switch (full)
+        {
+            case "System.DateTimeOffset": return Simple(TypeKind.DateTimeOffset);
+            case "System.Guid": return Simple(TypeKind.Guid);
+            case "System.Collections.Generic.List<T>":
+            case "System.Collections.Generic.IReadOnlyList<T>":
+            {
+                var element = MapType(((INamedTypeSymbol)type).TypeArguments[0], owner, where);
+                return element is null ? null : new TypeRef(TypeKind.List, nullable, Element: element)
+                { CollectionShape = full.Contains("IReadOnly") ? "ReadOnlyList" : "List" };
+            }
+            case "System.Collections.Generic.Dictionary<TKey, TValue>":
+            {
+                var args = ((INamedTypeSymbol)type).TypeArguments;
+                if (args[0].SpecialType != SpecialType.System_String)
+                {
+                    _diagnostics.Error(Codes.UnsupportedType, $"{where}: dictionaries must have string keys (found {type.ToDisplayString()}).", Loc(owner));
+                    return null;
+                }
+                var value = MapType(args[1], owner, where);
+                return value is null ? null : new TypeRef(TypeKind.Dictionary, nullable, Element: value);
+            }
+        }
+
+        if (type is INamedTypeSymbol named)
+        {
+            if (named.TypeKind == Microsoft.CodeAnalysis.TypeKind.Enum) return MapEnum(named, nullable, owner, where);
+            if (named.TypeKind is Microsoft.CodeAnalysis.TypeKind.Class or Microsoft.CodeAnalysis.TypeKind.Struct
+                && named.ContainingAssembly is not null
+                && !named.ContainingNamespace.ToDisplayString().StartsWith("System", StringComparison.Ordinal))
+                return MapDto(named, nullable, owner, where);
+        }
+        return Unsupported(type, owner, where);
+    }
+
+    private TypeRef? Unsupported(ITypeSymbol type, ISymbol owner, string where)
+    {
+        _diagnostics.Error(Codes.UnsupportedType, $"{where}: type '{type.ToDisplayString()}' is not supported by Bindery contracts (see the type table in the documentation).", Loc(owner));
+        return null;
+    }
+
+    private TypeRef? MapEnum(INamedTypeSymbol e, bool nullable, ISymbol owner, string where)
+    {
+        if (e.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == "System.FlagsAttribute"))
+        {
+            _diagnostics.Error(Codes.FlagsEnum, $"{where}: [Flags] enum '{e.Name}' is not supported in this version.", Loc(owner));
+            return null;
+        }
+        string full = e.ToDisplayString();
+        if (!_enums.ContainsKey(full))
+            _enums[full] = new EnumModel(e.Name, full,
+                e.GetMembers().OfType<IFieldSymbol>().Where(f => f.IsConst).Select(f => f.Name).ToImmutableArray());
+        return new TypeRef(TypeKind.Enum, nullable, e.Name);
+    }
+
+    private TypeRef? MapDto(INamedTypeSymbol t, bool nullable, ISymbol owner, string where)
+    {
+        string full = t.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat.WithGlobalNamespaceStyle(SymbolDisplayGlobalNamespaceStyle.Omitted));
+        if (_inProgress.Contains(full)) return new TypeRef(TypeKind.Dto, nullable, t.Name); // recursive reference
+        if (_dtos.TryGetValue(full, out var existing))
+            return existing is null ? null : new TypeRef(TypeKind.Dto, nullable, t.Name); // null: already reported
+
+        string what = $"{where}: DTO '{t.Name}'";
+        if (t.IsGenericType || t.IsAbstract || t.IsStatic)
+        {
+            _diagnostics.Error(Codes.InvalidDto, $"{what} cannot be generic, abstract or static.", Loc(owner));
+            _dtos[full] = null;
+            return null;
+        }
+        if (t.TypeKind == Microsoft.CodeAnalysis.TypeKind.Class && t.BaseType is { SpecialType: not SpecialType.System_Object })
+        {
+            _diagnostics.Error(Codes.InvalidDto, $"{what} cannot inherit from '{t.BaseType.Name}' (no inheritance or polymorphism between DTOs).", Loc(t) ?? Loc(owner));
+            _dtos[full] = null;
+            return null;
+        }
+
+        _inProgress.Add(full);
+        var props = ImmutableArray.CreateBuilder<PropertyModel>();
+        var symbols = new List<IPropertySymbol>();
+        bool ok = true;
+        foreach (var p in t.GetMembers().OfType<IPropertySymbol>())
+        {
+            if (p.IsStatic || p.IsIndexer || p.DeclaredAccessibility != Accessibility.Public || p.GetMethod is null) continue;
+            if (p.Name == "EqualityContract") continue;
+            var type = MapType(p.Type, p, $"{t.Name}.{p.Name}");
+            if (type is null) { ok = false; continue; }
+            props.Add(new PropertyModel(p.Name, Naming.CamelCase(p.Name), type));
+            symbols.Add(p);
+        }
+        _inProgress.Remove(full);
+        if (!ok) { _dtos[full] = null; return null; }
+
+        // Construction: a public constructor whose parameters match the properties, or a parameterless
+        // constructor plus settable properties.
+        ImmutableArray<string> ctorParams = [];
+        var ctors = t.InstanceConstructors.Where(c => c.DeclaredAccessibility == Accessibility.Public).ToList();
+        var matching = ctors
+            .Where(c => c.Parameters.Length == symbols.Count && c.Parameters.Length > 0 &&
+                        c.Parameters.All(cp => symbols.Any(s => string.Equals(s.Name, cp.Name, StringComparison.OrdinalIgnoreCase))))
+            .OrderByDescending(c => c.Parameters.Length).FirstOrDefault();
+        if (matching is not null)
+            ctorParams = matching.Parameters.Select(cp => symbols.First(s => string.Equals(s.Name, cp.Name, StringComparison.OrdinalIgnoreCase)).Name).ToImmutableArray();
+        else if (!(ctors.Any(c => c.Parameters.Length == 0) || t.IsValueType) || symbols.Any(s => s.SetMethod is null || s.SetMethod.DeclaredAccessibility != Accessibility.Public))
+        {
+            _diagnostics.Error(Codes.InvalidDto, $"{what} needs a public constructor whose parameters match its properties, or a parameterless constructor and settable properties.", Loc(t) ?? Loc(owner));
+            _dtos[full] = null;
+            return null;
+        }
+
+        _dtos[full] = new DtoModel(t.Name, full, props.ToImmutable(), ctorParams, t.IsValueType);
+        return new TypeRef(TypeKind.Dto, nullable, t.Name);
+    }
+
+    private readonly HashSet<string> _inProgress = new(StringComparer.Ordinal);
+
+    // ------------------------------------------------------------ helpers
+
+    private static string? ReadPrefixAttribute(Compilation c) =>
+        c.Assembly.GetAttributes().FirstOrDefault(a => a.AttributeClass?.ToDisplayString() == ModuleAttr)?
+            .ConstructorArguments.FirstOrDefault().Value as string;
+
+    private static AttributeData? Attribute(ISymbol s, string name) =>
+        s.GetAttributes().FirstOrDefault(a => a.AttributeClass?.ToDisplayString() == name);
+
+    private static Location? Loc(ISymbol s) => s.Locations.FirstOrDefault(l => l.IsInSource);
+
+    private static IEnumerable<INamedTypeSymbol> AllTypes(INamespaceSymbol ns)
+    {
+        foreach (var t in ns.GetTypeMembers())
+        {
+            yield return t;
+            foreach (var nested in t.GetTypeMembers()) yield return nested;
+        }
+        foreach (var child in ns.GetNamespaceMembers())
+            foreach (var t in AllTypes(child)) yield return t;
+    }
+}

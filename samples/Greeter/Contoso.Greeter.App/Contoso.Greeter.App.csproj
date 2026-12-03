@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0-ios</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
+    <ApplicationId>dev.bindery.samples.greeter</ApplicationId>
+    <RootNamespace>Contoso.Greeter.App</RootNamespace>
+    <!-- -p:SampleAot=true: NativeAOT. Not -p:PublishAot, which as a global property would reach the
+         net11.0 builds of the multi-targeted libraries during restore (NETSDK1203). -->
+    <PublishAot Condition="'$(SampleAot)' == 'true'">true</PublishAot>
+    <TrimMode Condition="'$(Configuration)' == 'Release' And '$(PublishAot)' != 'true'">full</TrimMode>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Contoso.Greeter/Contoso.Greeter.csproj" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
+  </ItemGroup>
+</Project>

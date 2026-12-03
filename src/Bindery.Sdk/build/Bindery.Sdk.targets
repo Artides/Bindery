@@ -1,0 +1,101 @@
+<Project>
+  <!--
+    Bindery build integration (§6.2):
+      1. analyze contracts and generate code (one Engine process, skipped when inputs are unchanged)
+      2. check the host (BND3001 / BND3002)
+      3. inject XcodeProject / AndroidGradleProject / native items
+      4. native build by the .NET workloads, then C# compilation with the generated files
+  -->
+  <PropertyGroup>
+    <_BinderyTargetPlatform>$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)'))</_BinderyTargetPlatform>
+    <BinderyPlatform Condition="'$(BinderyPlatform)' == '' And '$(_BinderyTargetPlatform)' == 'ios'">ios</BinderyPlatform>
+    <BinderyPlatform Condition="'$(BinderyPlatform)' == '' And '$(_BinderyTargetPlatform)' == 'android'">android</BinderyPlatform>
+    <BinderyPlatform Condition="'$(BinderyPlatform)' == ''">none</BinderyPlatform>
+    <BinderyEngineCommand Condition="'$(BinderyEngineCommand)' == ''">dotnet &quot;$(MSBuildThisFileDirectory)../tools/bindery.dll&quot;</BinderyEngineCommand>
+    <BinderyEngineAssembly Condition="'$(BinderyEngineAssembly)' == ''">$(MSBuildThisFileDirectory)../tools/bindery.dll</BinderyEngineAssembly>
+    <BinderyAppleDir>$(MSBuildProjectDirectory)/native/apple/</BinderyAppleDir>
+    <BinderyAndroidDir>$(MSBuildProjectDirectory)/native/android/</BinderyAndroidDir>
+    <BinderyConfigFile>$(MSBuildProjectDirectory)/bindery.json</BinderyConfigFile>
+    <!-- Overridable only to exercise BND3001/BND3002 from a Mac. -->
+    <BinderyHostIsMac Condition="'$(BinderyHostIsMac)' == ''">$([MSBuild]::IsOSPlatform('osx'))</BinderyHostIsMac>
+  </PropertyGroup>
+
+  <!-- BND3001: Apple targets build only on macOS. -->
+  <Target Name="BinderyCheckHost" BeforeTargets="BinderyGenerate"
+          Condition="'$(BinderyEnabled)' == 'true' And '$(BinderyPlatform)' == 'ios' And '$(BinderyHostIsMac)' != 'true'">
+    <Error Code="BND3001" Text="The iOS target of a Bindery package can only be built on macOS with Xcode. Build on a Mac, or remove the iOS target framework for a local build." />
+  </Target>
+
+  <!-- BND3002: never produce a package that silently lacks a declared platform. -->
+  <Target Name="BinderyCheckPack" BeforeTargets="GenerateNuspec;_GetTargetFrameworksOutput" Condition="'$(BinderyEnabled)' == 'true'">
+    <Error Code="BND3002" Condition="$(TargetFrameworks.Contains('-ios')) And '$(BinderyHostIsMac)' != 'true' And '$(_IsPacking)' == 'true'"
+           Text="dotnet pack needs every declared platform: the iOS target can only be built on macOS. Bindery does not produce partial packages." />
+  </Target>
+
+  <Target Name="_BinderyResolveRuntime" DependsOnTargets="ResolveReferences">
+    <PropertyGroup>
+      <!-- IntermediateOutputPath is defined after this file is imported: compute paths inside targets. -->
+      <BinderyIntermediateDir>$(MSBuildProjectDirectory)/$(IntermediateOutputPath)bindery/</BinderyIntermediateDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <_BinderyRuntimeReference Include="@(ReferencePath)" Condition="'%(Filename)' == 'Bindery.Runtime'" />
+    </ItemGroup>
+    <PropertyGroup>
+      <_BinderyRuntimeDir>@(_BinderyRuntimeReference->'%(RootDir)%(Directory)')</_BinderyRuntimeDir>
+      <BinderyRuntimeResources Condition="Exists('$(_BinderyRuntimeDir)Bindery.Runtime.resources.zip')">$(_BinderyRuntimeDir)Bindery.Runtime.resources.zip</BinderyRuntimeResources>
+      <BinderyRuntimeResources Condition="'$(BinderyRuntimeResources)' == '' And Exists('$(_BinderyRuntimeDir)Bindery.Runtime.resources')">$(_BinderyRuntimeDir)Bindery.Runtime.resources</BinderyRuntimeResources>
+    </PropertyGroup>
+    <ItemGroup>
+      <_BinderyInputs Include="@(Compile);@(_BinderyRuntimeReference);$(MSBuildProjectFullPath);$(BinderyEngineAssembly)" />
+      <_BinderyInputs Include="$(BinderyConfigFile)" Condition="Exists('$(BinderyConfigFile)')" />
+      <_BinderyInputs Include="$(BinderyRuntimeResources)" Condition="'$(BinderyRuntimeResources)' != '' And Exists('$(BinderyRuntimeResources)')" />
+    </ItemGroup>
+    <!-- Generated/ is not in git: after a fresh clone or a manual delete, regenerate even if obj/ looks up to date. -->
+    <Delete Files="$(BinderyIntermediateDir)generate.stamp"
+            Condition="'$(BinderyPlatform)' == 'ios' And !Exists('$(BinderyAppleDir)Generated/BinderyRegistration.swift')" />
+  </Target>
+
+  <Target Name="BinderyGenerate" Condition="'$(BinderyEnabled)' == 'true'"
+          BeforeTargets="MaciOSPrepareForBuild;BeforeBuild;CoreCompile"
+          DependsOnTargets="_BinderyResolveRuntime"
+          Inputs="@(_BinderyInputs)" Outputs="$(BinderyIntermediateDir)generate.stamp">
+    <ItemGroup>
+      <_BinderyArgs Include="--project-dir=$(MSBuildProjectDirectory)" />
+      <_BinderyArgs Include="--package-id=$(PackageId)" />
+      <_BinderyArgs Include="--root-namespace=$(RootNamespace)" />
+      <_BinderyArgs Include="--platform=$(BinderyPlatform)" />
+      <_BinderyArgs Include="--csharp-out=$(BinderyIntermediateDir)" />
+      <_BinderyArgs Include="--nullable=$(Nullable)" Condition="'$(Nullable)' != ''" />
+      <_BinderyArgs Include="--define=$(DefineConstants.Replace(';', ','))" Condition="'$(DefineConstants)' != ''" />
+      <_BinderyArgs Include="--runtime-resources=$(BinderyRuntimeResources)" Condition="'$(BinderyRuntimeResources)' != ''" />
+      <_BinderyArgs Include="@(Compile->'--source=%(FullPath)')" />
+      <_BinderyArgs Include="@(ReferencePath->'--reference=%(FullPath)')" />
+      <_BinderyArgs Include="--verbose" Condition="'$(BinderyVerbose)' == 'true'" />
+    </ItemGroup>
+    <MakeDir Directories="$(BinderyIntermediateDir)" />
+    <WriteLinesToFile File="$(BinderyIntermediateDir)generate.rsp" Lines="@(_BinderyArgs)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <Exec Command="$(BinderyEngineCommand) generate @&quot;$(BinderyIntermediateDir)generate.rsp&quot;" StandardOutputImportance="normal" />
+    <Touch Files="$(BinderyIntermediateDir)generate.stamp" AlwaysCreate="true" />
+    <ItemGroup>
+      <FileWrites Include="$(BinderyIntermediateDir)**" />
+    </ItemGroup>
+  </Target>
+
+  <!--
+    Runs on every build, also when generation was skipped as up to date. It must run before the
+    workload evaluates the Condition of _BuildXcodeProjects (item count), hence MaciOSPrepareForBuild.
+  -->
+  <Target Name="BinderyIncludeGenerated" Condition="'$(BinderyEnabled)' == 'true'"
+          AfterTargets="BinderyGenerate" BeforeTargets="MaciOSPrepareForBuild;BeforeBuild;CoreCompile">
+    <ItemGroup>
+      <Compile Include="$(BinderyIntermediateDir)*.g.cs" />
+      <!-- Globs match files only: find the project through its project.pbxproj. -->
+      <_BinderyPbxproj Include="$(BinderyAppleDir)*.xcodeproj/project.pbxproj" Condition="'$(BinderyPlatform)' == 'ios'" />
+      <_BinderyXcodeProject Include="@(_BinderyPbxproj->'%(RootDir)%(Directory)'->TrimEnd('/'))" />
+      <XcodeProject Include="@(_BinderyXcodeProject)" SchemeName="%(_BinderyXcodeProject.Filename)"
+                    Configuration="$(Configuration)" Kind="Framework" />
+    </ItemGroup>
+  </Target>
+
+  <Import Project="$(MSBuildThisFileDirectory)Bindery.NativeResources.targets" Condition="'$(BinderyPlatform)' == 'ios'" />
+</Project>

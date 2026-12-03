@@ -1,0 +1,24 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Bindery.Engine/Bindery.Engine.csproj" />
+    <Project Path="src/Bindery.Runtime/Bindery.Runtime.csproj" />
+  </Folder>
+  <Folder Name="/src/Bindery.Sdk/">
+    <File Path="src/Bindery.Sdk/build/Bindery.Sdk.props" />
+    <File Path="src/Bindery.Sdk/build/Bindery.Sdk.targets" />
+    <File Path="src/Bindery.Sdk/build/Bindery.NativeResources.targets" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Bindery.Engine.Tests/Bindery.Engine.Tests.csproj" />
+    <Project Path="tests/Bindery.Runtime.Tests/Bindery.Runtime.Tests.csproj" />
+  </Folder>
+  <Folder Name="/samples/Greeter/">
+    <Project Path="samples/Greeter/Contoso.Greeter/Contoso.Greeter.csproj" />
+    <Project Path="samples/Greeter/Contoso.Greeter.App/Contoso.Greeter.App.csproj" />
+  </Folder>
+  <Folder Name="/docs/">
+    <File Path="docs/design.md" />
+    <File Path="docs/m0-esito.md" />
+    <File Path="docs/m1-esito.md" />
+  </Folder>
+</Solution>
