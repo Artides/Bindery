@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- M0 spike: plain (non-binding) class library that carries native frameworks (assumption 3). -->
+  <PropertyGroup>
+    <TargetFramework>net11.0-ios</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>true</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
+    <IsAotCompatible>true</IsAotCompatible>
+    <PackageId>Bindery.Spike.Lib</PackageId>
+    <Version>0.0.1-m0</Version>
+    <NativeOut>$(MSBuildThisFileDirectory)../../apple/out/</NativeOut>
+  </PropertyGroup>
+  <ItemGroup>
+    <NativeReference Include="$(NativeOut)BinderyCore.xcframework" Kind="Framework" />
+    <NativeReference Include="$(NativeOut)SpikeModule.xcframework" Kind="Framework" />
+  </ItemGroup>
+  <!-- R2 fallback: the iOS workload creates the .resources sidecar only for binding projects.
+       Hook the same internal target into a plain library build. -->
+  <Target Name="BinderyCreateNativeResourcePackage" AfterTargets="CoreCompile"
+          Condition="'@(NativeReference)' != ''"
+          Inputs="$(MSBuildProjectFullPath);@(NativeReference)" Outputs="$(BindingResourcePath).stamp">
+    <CreateBindingResourcePackage NativeReferences="@(NativeReference)" BindingResourcePath="$(BindingResourcePath)"
+                                  Compress="auto" IntermediateOutputPath="$(IntermediateOutputPath)" />
+    <Touch AlwaysCreate="true" Files="$(BindingResourcePath).stamp" />
+  </Target>
+</Project>

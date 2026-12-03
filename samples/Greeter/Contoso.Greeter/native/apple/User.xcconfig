@@ -1,0 +1,2 @@
+// Manual Xcode settings for this module. Bindery never modifies this file.
+// Example: OTHER_LDFLAGS = $(inherited) -weak_framework SomeFramework

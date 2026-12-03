@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- M0 spike: plain library that builds the Kotlin bridge with AndroidGradleProject (no binding). -->
+  <PropertyGroup>
+    <TargetFramework>net11.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>28</SupportedOSPlatformVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsAotCompatible>true</IsAotCompatible>
+    <PackageId>Bindery.Spike.AndroidLib</PackageId>
+    <Version>0.0.1-m0</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <AndroidGradleProject Include="../../android/build.gradle.kts" ModuleName="bridge" Bind="false" Pack="true" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- D16 / assumption 5: Kotlin stdlib comes from NuGet, never from the AAR. -->
+    <PackageReference Include="Xamarin.Kotlin.StdLib" Version="*" />
+  </ItemGroup>
+</Project>

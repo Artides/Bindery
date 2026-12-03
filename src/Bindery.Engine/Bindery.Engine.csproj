@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk" TreatAsLocalProperty="RuntimeIdentifier;PublishAot;SelfContained;TrimMode">
+  <!-- The single executable behind the build and the CLI (D14, D21). Never shipped in an app. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- Always a portable framework-dependent tool, whatever the app build passes globally. -->
+    <RuntimeIdentifier />
+    <PublishAot>false</PublishAot>
+    <SelfContained>false</SelfContained>
+    <TrimMode />
+    <TargetFramework>net11.0</TargetFramework>
+    <AssemblyName>bindery</AssemblyName>
+    <RootNamespace>Bindery.Engine</RootNamespace>
+    <RollForward>Major</RollForward>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>bindery</ToolCommandName>
+    <PackageId>dotnet-bindery</PackageId>
+    <Description>Bindery CLI: init, generate, sync, add, doctor.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.12.0" />
+    <InternalsVisibleTo Include="Bindery.Engine.Tests" />
+  </ItemGroup>
+</Project>

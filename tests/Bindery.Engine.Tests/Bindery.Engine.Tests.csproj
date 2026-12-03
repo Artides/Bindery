@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../src/Bindery.Engine/Bindery.Engine.csproj" />
+    <!-- The contract attributes, referenced by the in-memory compilations. -->
+    <ProjectReference Include="../../src/Bindery.Runtime/Bindery.Runtime.csproj" SetTargetFramework="TargetFramework=net11.0" />
+    <Compile Remove="Golden/**" />
+    <None Include="Golden/**" CopyToOutputDirectory="Never" />
+  </ItemGroup>
+  <PropertyGroup>
+    <!-- Golden files are read from (and, with BINDERY_UPDATE_GOLDEN=1, written to) the source tree. -->
+    <GoldenDirectory>$(MSBuildProjectDirectory)/Golden/</GoldenDirectory>
+  </PropertyGroup>
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>GoldenDirectory</_Parameter1>
+      <_Parameter2>$(GoldenDirectory)</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+</Project>

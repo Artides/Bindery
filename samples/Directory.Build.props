@@ -1,0 +1,10 @@
+<Project>
+  <Import Project="../Directory.Build.props" />
+  <PropertyGroup>
+    <!-- Samples consume Bindery from source: the in-repo Sdk targets and the freshly built Engine. -->
+    <_BinderyEngineConfiguration>$(Configuration)</_BinderyEngineConfiguration>
+    <_BinderyEngineConfiguration Condition="'$(_BinderyEngineConfiguration)' == ''">Debug</_BinderyEngineConfiguration>
+    <BinderyEngineAssembly>$(BinderyRepoRoot)src/Bindery.Engine/bin/$(_BinderyEngineConfiguration)/net11.0/bindery.dll</BinderyEngineAssembly>
+    <BinderyEngineCommand>dotnet &quot;$(BinderyEngineAssembly)&quot;</BinderyEngineCommand>
+  </PropertyGroup>
+</Project>
