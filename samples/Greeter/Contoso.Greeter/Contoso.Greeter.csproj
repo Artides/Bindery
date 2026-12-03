@@ -9,7 +9,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="$(BinderyRepoRoot)src/Bindery.Runtime/Bindery.Runtime.csproj" />
-    <ProjectReference Include="$(BinderyRepoRoot)src/Bindery.Engine/Bindery.Engine.csproj" ReferenceOutputAssembly="false" Private="false" SkipGetTargetFrameworkProperties="true" GlobalPropertiesToRemove="TargetFramework;RuntimeIdentifier;PublishAot;SelfContained;TrimMode;EnableCodeSigning" />
+    <ProjectReference Include="$(BinderyRepoRoot)src/Bindery.Engine/Bindery.Engine.csproj" ReferenceOutputAssembly="false" Private="false" PrivateAssets="all" SkipGetTargetFrameworkProperties="true" GlobalPropertiesToRemove="TargetFramework;RuntimeIdentifier;PublishAot;SelfContained;TrimMode;EnableCodeSigning" />
   </ItemGroup>
   <Import Project="$(BinderyRepoRoot)src/Bindery.Sdk/build/Bindery.Sdk.targets" />
 </Project>

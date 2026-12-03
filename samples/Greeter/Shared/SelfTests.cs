@@ -119,6 +119,16 @@ public static class SelfTests
             }),
             ("present-view-controller", async () =>
                 Expect(await greeter.PresentAndDismissAsync("Bindery") == "Bindery", "title")),
+            ("vendor-frameworks", async () =>
+            {
+                var versions = await greeter.VendorVersionsAsync();
+                Expect(versions == new VendorVersions("2.4.0", "1.0.3"), versions.ToString());
+                int first = await greeter.TrackAsync("launch");
+                Expect(await greeter.TrackAsync("tap") == first + 1, "analytics counter");
+                // FNV-1a("hello") = 0x4F9F2CAB
+                Expect(await greeter.ChecksumAsync("hello"u8.ToArray()) == 0x4F9F2CAB, "checksum");
+            }),
+            ("swift-package", async () => Expect(await greeter.HypotenuseAsync(3, 4) == 5, "hypot(3, 4)")),
             ("open-url", async () =>
             {
                 Expect(await BinderyLifecycle.OpenUrlAsync(new Uri(SelfTestUrl)), "the handler did not handle the URL");

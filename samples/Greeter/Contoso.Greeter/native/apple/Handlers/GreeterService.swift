@@ -1,6 +1,9 @@
 import Foundation
 import UIKit
 import BinderyCore
+import ContosoAnalytics
+import ContosoCrypto
+import RealModule
 
 /// Native implementation of `Contoso.Greeter.IGreeterService` (`contoso.greeter/greeter`).
 /// This file is yours: Bindery created it once and will never change it.
@@ -143,5 +146,23 @@ final class GreeterService: GreeterServiceProtocol, BinderyLifecycleObserver, @u
 
     func lastOpenedUrl() async throws -> String? {
         lock.withLock { lastURL }
+    }
+
+    // MARK: Native dependencies
+
+    func track(eventName: String) async throws -> Int32 {
+        Int32(Analytics.shared.track(eventName))
+    }
+
+    func checksum(data: Data) async throws -> Int64 {
+        Int64(Crypto.checksum([UInt8](data)))
+    }
+
+    func hypotenuse(a: Double, b: Double) async throws -> Double {
+        Double.hypot(a, b)
+    }
+
+    func vendorVersions() async throws -> VendorVersions {
+        VendorVersions(analytics: Analytics.version, crypto: Crypto.version)
     }
 }

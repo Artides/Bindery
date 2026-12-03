@@ -2,7 +2,7 @@
 
 Dec 3, 2026 · @Claudio
 
-> **Revisione del 3 dicembre 2026, dopo M0.** Decisioni del committente: Mono è ritirato e Bindery usa solo CoreCLR (e NativeAOT dove indicato); il `.xcodeproj` generato sta nel repository git; l'unico versionamento dei contratti è quello di git, quindi `bindery.snapshot.json` è eliminato e `sync` confronta i contratti con la revisione git di riferimento. Gli esiti di M0 sono in [m0-esito.md](m0-esito.md) e hanno aggiornato le assunzioni 2–6 e il rischio R2; quelli di M1 in [m1-esito.md](m1-esito.md) (tra l'altro: solo arm64, scene lifecycle obbligatorio con iOS 27); quelli di M2 in [m2-esito.md](m2-esito.md), con una contraddizione aperta tra §4.3 (scarto degli eventi) e il criterio dei 1.000 eventi.
+> **Revisione del 3 dicembre 2026, dopo M0.** Decisioni del committente: Mono è ritirato e Bindery usa solo CoreCLR (e NativeAOT dove indicato); il `.xcodeproj` generato sta nel repository git; l'unico versionamento dei contratti è quello di git, quindi `bindery.snapshot.json` è eliminato e `sync` confronta i contratti con la revisione git di riferimento. Gli esiti di M0 sono in [m0-esito.md](m0-esito.md) e hanno aggiornato le assunzioni 2–6 e il rischio R2; quelli di M1 in [m1-esito.md](m1-esito.md) (tra l'altro: solo arm64, scene lifecycle obbligatorio con iOS 27); quelli di M2 in [m2-esito.md](m2-esito.md), con una contraddizione aperta tra §4.3 (scarto degli eventi) e il criterio dei 1.000 eventi; quelli di M3 in [m3-esito.md](m3-esito.md) (CLI, dipendenze vendor e SPM, pacchetti consumati da un'app separata).
 
 ## Premessa e fatti verificati
 

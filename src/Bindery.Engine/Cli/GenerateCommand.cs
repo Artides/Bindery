@@ -3,6 +3,7 @@ using Bindery.Engine.Analysis;
 using Bindery.Engine.Config;
 using Bindery.Engine.Generators;
 using Bindery.Engine.Model;
+using Bindery.Engine.Native;
 using Bindery.Engine.Util;
 
 namespace Bindery.Engine.Cli;
@@ -97,6 +98,9 @@ public static class GenerateCommand
         return new GenerateResult(module, diagnostics, output);
     }
 
+    /// <summary>Dynamic vendor XCFrameworks, one absolute path per line; read by Bindery.Sdk.targets.</summary>
+    public const string NativeReferencesFile = "native-references.txt";
+
     private static bool IsGenerated(string source, GenerateOptions o) =>
         o.CSharpOut is not null && Path.GetFullPath(source).StartsWith(o.CSharpOut, StringComparison.Ordinal);
 
@@ -118,6 +122,28 @@ public static class GenerateCommand
         }
         output.CreateIfMissing(Path.Combine(apple, "User.xcconfig"), XcodeProjectGenerator.UserXcconfig());
         output.CreateIfMissing(Path.Combine(apple, "PrivacyInfo.xcprivacy"), XcodeProjectGenerator.PrivacyManifest());
+
+        // Vendor XCFrameworks: static ones are linked into the module framework; dynamic ones must also be
+        // embedded by the app, so they travel in the package's .resources sidecar as NativeReference items.
+        var dynamicFrameworks = new List<string>();
+        foreach (var fw in config.Ios.Frameworks)
+        {
+            string full = Path.GetFullPath(Path.Combine(apple, fw.Path));
+            XcframeworkInfo info;
+            try { info = XcframeworkInfo.Read(full); }
+            catch (InvalidDataException ex)
+            {
+                diagnostics.Add(new Diagnostic(Codes.InvalidConfiguration, Severity.Error, $"ios.frameworks '{fw.Path}': {ex.Message}", Path.Combine(o.ProjectDir, BinderyConfig.FileName)));
+                continue;
+            }
+            if (!info.HasIosSimulator)
+                diagnostics.Add(new Diagnostic(Codes.MissingSimulatorSlice, Severity.Warning, $"{info.Name}.xcframework has no iOS simulator slice: the package will not run on the simulator."));
+            if (!info.HasIosDevice)
+                diagnostics.Add(new Diagnostic(Codes.MissingSimulatorSlice, Severity.Warning, $"{info.Name}.xcframework has no iOS device slice: the package will not run on a device."));
+            if (info.Linkage == AppleLinkage.Dynamic) dynamicFrameworks.Add(info.Path);
+        }
+        if (o.CSharpOut is not null)
+            output.Write(Path.Combine(o.CSharpOut, NativeReferencesFile), string.Concat(dynamicFrameworks.Order(StringComparer.Ordinal).Select(p => p + "\n")));
 
         var project = new XcodeProjectGenerator(module, new AppleProjectOptions(
             config.Ios.MinimumVersion,

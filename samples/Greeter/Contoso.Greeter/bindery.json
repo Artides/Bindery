@@ -1,0 +1,33 @@
+{
+  "module": {},
+  "ios": {
+    "minimumVersion": "15.0",
+    "linkage": "dynamic",
+    "frameworks": [
+      {
+        "path": "Frameworks/ContosoAnalytics.xcframework",
+        "redistribute": true
+      },
+      {
+        "path": "Frameworks/ContosoCrypto.xcframework",
+        "redistribute": true
+      }
+    ],
+    "swiftPackages": [
+      {
+        "url": "https://github.com/apple/swift-numerics",
+        "version": "1.1.1",
+        "products": [
+          "RealModule"
+        ]
+      }
+    ]
+  },
+  "android": {
+    "minSdk": 28,
+    "dependencies": [],
+    "libraries": [],
+    "repositories": [],
+    "packageMappings": {}
+  }
+}

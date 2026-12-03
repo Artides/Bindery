@@ -19,7 +19,6 @@ public static class Program
             var rest = expanded.Skip(1).ToList();
             return command switch
             {
-                "generate" => RunGenerate(rest),
                 "--version" or "version" => Version(),
                 _ => Cli.Commands.Run(command, rest),
             };
@@ -33,16 +32,14 @@ public static class Program
 
     private static int Version()
     {
-        Console.WriteLine(typeof(Program).Assembly.GetName().Version);
+        Console.WriteLine(PackageVersion);
         return 0;
     }
 
-    private static int RunGenerate(IReadOnlyList<string> args)
-    {
-        var options = GenerateOptions.Parse(args);
-        var result = GenerateCommand.Run(options);
-        return Report(result, options.Verbose, options.DryRun);
-    }
+    /// <summary>The NuGet version of the Bindery packages built with this Engine.</summary>
+    public static string PackageVersion =>
+        (System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(typeof(Program).Assembly)
+            ?.InformationalVersion ?? "0.1.0").Split('+')[0];
 
     internal static int Report(GenerateResult result, bool verbose, bool dryRun)
     {
@@ -80,9 +77,13 @@ public static class Program
 
         Commands:
           init       Create bindery.json and the native project skeleton
+                       [--prefix <service id prefix>] [--name <module>] [--force]
           generate   Generate C#, Swift and Kotlin code from the contracts
           sync       Compare the contracts with git and list what changed
-          add        Add a native dependency (ios | android)
+                       [--base <revision>] [--fail-on-breaking]
+          add        Add a native dependency:
+                       add ios --xcframework <path> [--no-redistribute]
+                       add ios --spm <url> --version <v> --product <name>
           doctor     Check SDKs, workloads, Xcode and JDK
           version    Print the version
 

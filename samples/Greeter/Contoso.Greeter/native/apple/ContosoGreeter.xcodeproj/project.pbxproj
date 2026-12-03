@@ -8,11 +8,16 @@
 
 /* Begin PBXBuildFile section */
 		3C23D6BCCC6E9B336391ED53 /* BinderyCore.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 70FEFEFF7A6EC77921BA2A62 /* BinderyCore.xcframework */; };
+		284ED5D0FB4064260C0F89FD /* ContosoAnalytics.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4D3E7676C039B2269373DF1A /* ContosoAnalytics.xcframework */; };
+		F311DE7894E93CC1B8E9985C /* ContosoCrypto.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0E43F00C3C8119D04EB5EF32 /* ContosoCrypto.xcframework */; };
+		EB7800313548C08920C8D7C5 /* RealModule in Frameworks */ = {isa = PBXBuildFile; productRef = 949965C3F7772EF860729C0E /* RealModule */; };
 		482B5B9BF2919FD8A8CD73B8 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 3EFD5601AAA24425BB1E1D80 /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		70FEFEFF7A6EC77921BA2A62 /* BinderyCore.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = BinderyCore.xcframework; path = ".bindery/BinderyCore.xcframework"; sourceTree = "<group>"; };
+		4D3E7676C039B2269373DF1A /* ContosoAnalytics.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = ContosoAnalytics.xcframework; path = Frameworks/ContosoAnalytics.xcframework; sourceTree = "<group>"; };
+		0E43F00C3C8119D04EB5EF32 /* ContosoCrypto.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = ContosoCrypto.xcframework; path = Frameworks/ContosoCrypto.xcframework; sourceTree = "<group>"; };
 		20A518F6843627EEB72B900A /* ContosoGreeter.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = ContosoGreeter.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		F9A2926F02A9F3B7EEDF2FC8 /* Bindery.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Bindery.xcconfig; sourceTree = "<group>"; };
 		67884307C37DDBE099D78D91 /* User.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = User.xcconfig; sourceTree = "<group>"; };
@@ -30,6 +35,9 @@
 			buildActionMask = 2147483647;
 			files = (
 				3C23D6BCCC6E9B336391ED53 /* BinderyCore.xcframework in Frameworks */,
+				284ED5D0FB4064260C0F89FD /* ContosoAnalytics.xcframework in Frameworks */,
+				F311DE7894E93CC1B8E9985C /* ContosoCrypto.xcframework in Frameworks */,
+				EB7800313548C08920C8D7C5 /* RealModule in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -53,6 +61,8 @@
 			isa = PBXGroup;
 			children = (
 				70FEFEFF7A6EC77921BA2A62 /* BinderyCore.xcframework */,
+				4D3E7676C039B2269373DF1A /* ContosoAnalytics.xcframework */,
+				0E43F00C3C8119D04EB5EF32 /* ContosoCrypto.xcframework */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -86,6 +96,7 @@
 			);
 			name = ContosoGreeter;
 			packageProductDependencies = (
+				949965C3F7772EF860729C0E /* RealModule */,
 			);
 			productName = ContosoGreeter;
 			productReference = 20A518F6843627EEB72B900A /* ContosoGreeter.framework */;
@@ -111,6 +122,7 @@
 			mainGroup = A614B88E8021D0107C61771B;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
+				702FCD03934692538FA90CFA /* XCRemoteSwiftPackageReference */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = D27E02E1A8979CBEFCFED6BB /* Products */;
@@ -199,6 +211,25 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		702FCD03934692538FA90CFA /* XCRemoteSwiftPackageReference */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/apple/swift-numerics";
+			requirement = {
+				kind = exactVersion;
+				version = 1.1.1;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		949965C3F7772EF860729C0E /* RealModule */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 702FCD03934692538FA90CFA /* XCRemoteSwiftPackageReference */;
+			productName = RealModule;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 94508BF28B1E4E7D66824CBC /* Project object */;
 }

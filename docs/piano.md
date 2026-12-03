@@ -11,11 +11,11 @@ Legenda: `[x]` completato e verificato · `[~]` completato con una riserva (vedi
 | M0 — Spike interop | ✅ Completata | [m0-esito.md](m0-esito.md) |
 | M1 — Fetta verticale iOS | ✅ Completata | [m1-esito.md](m1-esito.md) |
 | M2 — Comunicazione completa iOS | ✅ Completata, una decisione aperta | [m2-esito.md](m2-esito.md) |
-| M3 — Dipendenze e packaging iOS | ⏭️ **Prossima** | — |
-| M4 — Android (fine dell'MVP) | Da fare | — |
+| M3 — Dipendenze e packaging iOS | ✅ Completata, due verifiche manuali | [m3-esito.md](m3-esito.md) |
+| M4 — Android (fine dell'MVP) | ⏭️ **Prossima** | — |
 | M5 — Consolidamento | Da fare | — |
 
-**Punto attuale:** M2 chiusa il 3 dicembre 2026. Si riparte da M3.
+**Punto attuale:** M3 chiusa il 3 dicembre 2026. Si riparte da M4, dopo aver deciso la contropressione degli eventi (cambia il protocollo).
 
 ## Decisioni aperte
 
@@ -57,18 +57,16 @@ Legenda: `[x]` completato e verificato · `[~]` completato con una riserva (vedi
 - [x] 100.000 messaggi senza crescita della memoria oltre la soglia
 - [x] Test Swift di codifica e decodifica per ogni riga della tabella dei tipi
 
-## M3 — Dipendenze e packaging iOS ⏭️
+## M3 — Dipendenze e packaging iOS ✅
 
-Già presente dalle milestone precedenti, ma non ancora verificato: il generatore del progetto Xcode supporta XCFramework e Swift Package dichiarati in `bindery.json`; il privacy manifest del modulo viene generato; il controllo BND3002 esiste nei target.
-
-- [ ] `dotnet bindery add ios` importa un XCFramework statico e uno dinamico, usati dall'handler; una dipendenza Swift Package Manager viene risolta e compilata
-- [ ] `dotnet pack` produce un pacchetto; un'app separata con il solo `PackageReference`, senza CLI, compila e funziona su simulatore e dispositivo
-- [ ] `init`, `generate`, `sync`, `add`, `doctor` come Global Tool e Local Tool, con `--project`, `--framework`, `--configuration`, `--platform`, `--verbose`, `--output`
-- [ ] `--dry-run` non scrive alcun file
-- [ ] `sync` confronta i contratti con git: elenca servizi, metodi e DTO aggiunti, rimossi o modificati, segnala i breaking change e gli handler da aggiornare; i file utente restano identici
-- [ ] `doctor` segnala con BND5xxx l'assenza di Xcode, workload o JDK
-- [ ] Il privacy manifest del modulo è nel bundle dell'app compilata
-- [ ] `dotnet pack` su Linux fallisce con BND3002
+- [x] `dotnet bindery add ios` importa un XCFramework statico e uno dinamico, usati dall'handler; una dipendenza Swift Package Manager (swift-numerics `RealModule`) viene risolta e compilata
+- [~] `dotnet pack` produce i pacchetti; un'app separata con il solo `PackageReference`, senza CLI, compila e passa i self-test sul simulatore (Debug e Release); per dispositivo compila, l'esecuzione è da verificare a mano
+- [x] `init`, `generate`, `sync`, `add`, `doctor` come Global Tool (`--tool-path`) e Local Tool (manifest), con `--project`, `--framework`, `--configuration`, `--platform`, `--verbose`, `--output`
+- [x] `--dry-run` non scrive alcun file
+- [x] `sync` confronta i contratti con git: elenca servizi, metodi e DTO aggiunti, rimossi o modificati, segnala i breaking change (BND5007, `--fail-on-breaking`) e gli handler da aggiornare; i file utente restano identici
+- [x] `doctor` segnala con BND5xxx l'assenza di Xcode, workload o JDK, e un Xcode di versione sbagliata (BND5006)
+- [x] Il privacy manifest del modulo (e quello dell'SDK dinamico) è nel bundle dell'app compilata
+- [~] `dotnet pack` su Linux fallisce con BND3002: verificato simulando l'host (`-p:BinderyHostIsMac=false`), non su una macchina Linux
 
 ## M4 — Android (fine dell'MVP)
 
@@ -91,5 +89,5 @@ Già presente: lo spike Android di M0 (`spikes/m0/android*`); in `Bindery.Runtim
 
 ## Verifiche manuali in sospeso
 
-- [ ] Esecuzione su un iPhone fisico: Release CoreCLR e NativeAOT (M0, M1)
+- [ ] Esecuzione su un iPhone fisico: Release CoreCLR e NativeAOT (M0, M1), e l'app consumer dei pacchetti (M3)
 - [ ] BND3001 / BND3002 su una macchina Linux reale (M1, M3)

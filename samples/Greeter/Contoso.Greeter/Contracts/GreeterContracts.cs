@@ -60,7 +60,22 @@ public interface IGreeterService
 
     /// <summary>The last URL delivered to the handler through BinderyLifecycle.</summary>
     Task<string?> LastOpenedUrlAsync();
+
+    // ---- native dependencies (M3): a dynamic and a static vendor XCFramework, a Swift package
+
+    /// <summary>Records <paramref name="eventName"/> with ContosoAnalytics (dynamic XCFramework); returns the events recorded so far.</summary>
+    Task<int> TrackAsync(string eventName);
+
+    /// <summary>32-bit FNV-1a computed by ContosoCrypto (static XCFramework).</summary>
+    Task<long> ChecksumAsync(byte[] data);
+
+    /// <summary>Computed with swift-numerics' RealModule (Swift Package Manager).</summary>
+    Task<double> HypotenuseAsync(double a, double b);
+
+    Task<VendorVersions> VendorVersionsAsync();
 }
+
+public sealed record VendorVersions(string Analytics, string Crypto);
 
 public sealed record CancellationReport(int HandlersCancelled, int StreamsStopped);
 
