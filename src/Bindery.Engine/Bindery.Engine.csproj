@@ -8,7 +8,6 @@
     <SelfContained>false</SelfContained>
     <TrimMode />
     <TargetFramework>net11.0</TargetFramework>
-    <AssemblyName>bindery</AssemblyName>
     <RootNamespace>Bindery.Engine</RootNamespace>
     <RollForward>Major</RollForward>
     <InvariantGlobalization>true</InvariantGlobalization>

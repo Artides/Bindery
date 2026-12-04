@@ -58,7 +58,7 @@ public sealed class ContractAnalyzer
         _compilation = compilation;
         if (compilation.GetTypeByMetadataName(NativeServiceAttr) is null)
         {
-            _diagnostics.Error(Codes.RuntimeNotFound, "Bindery.Runtime is not referenced: the contract attributes cannot be resolved.");
+            _diagnostics.Error(Codes.RuntimeNotFound, "Bindery is not referenced: the contract attributes cannot be resolved.");
             return null;
         }
         if (!input.NullableEnabled)

@@ -1,5 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <Import Project="$(BinderyRepoRoot)src/Bindery.Sdk/build/Bindery.Sdk.props" />
   <PropertyGroup>
     <TargetFrameworks>net11.0;net11.0-ios;net11.0-android</TargetFrameworks>
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">15.0</SupportedOSPlatformVersion>
@@ -8,9 +7,6 @@
     <Description>Sample Bindery integration package.</Description>
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
-  <ItemGroup>
-    <ProjectReference Include="$(BinderyRepoRoot)src/Bindery.Runtime/Bindery.Runtime.csproj" />
-    <ProjectReference Include="$(BinderyRepoRoot)src/Bindery.Engine/Bindery.Engine.csproj" ReferenceOutputAssembly="false" Private="false" PrivateAssets="all" SkipGetTargetFrameworkProperties="true" GlobalPropertiesToRemove="TargetFramework;RuntimeIdentifier;PublishAot;SelfContained;TrimMode;EnableCodeSigning" />
-  </ItemGroup>
-  <Import Project="$(BinderyRepoRoot)src/Bindery.Sdk/build/Bindery.Sdk.targets" />
+  <Import Project="native/android/Bindery.Dependencies.props" />
+  <Import Project="$(BinderyRepoRoot)samples/Bindery.Source.targets" />
 </Project>

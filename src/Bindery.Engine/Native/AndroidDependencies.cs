@@ -244,7 +244,7 @@ public static class AndroidDependencies
     // ------------------------------------------------------------------ MSBuild items
 
     /// <summary>
-    /// <c>Bindery.Dependencies.props</c>: imported by Bindery.Sdk.targets for the Android target. Every item carries
+    /// <c>Bindery.Dependencies.props</c>: imported by the integration project for the Android target. Every item carries
     /// <c>Visible</c>: the workload's <c>_BuildAndroidGradleProjects</c> batches on that metadata of all AndroidLibrary
     /// items (MSB4096 otherwise).
     /// </summary>

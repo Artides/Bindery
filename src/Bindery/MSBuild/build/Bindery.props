@@ -1,8 +1,8 @@
 <Project>
-  <!-- Bindery.Sdk: development-time package for integration projects (PrivateAssets=all). -->
+  <!-- Imported by projects that reference Bindery directly. -->
   <PropertyGroup>
     <BinderyEnabled Condition="'$(BinderyEnabled)' == ''">true</BinderyEnabled>
-    <BinderySdkDirectory>$(MSBuildThisFileDirectory)</BinderySdkDirectory>
+    <_BinderyDirectReference>true</_BinderyDirectReference>
     <!-- The generated module registration uses LibraryImport. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- native/ is built by Xcode and Gradle: keep its .jar/.aar/.java/.pro files out of the .NET for Android

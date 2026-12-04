@@ -30,7 +30,7 @@ kotlin {
     }
 }
 
-// Everything is compileOnly: the app receives the core from Bindery.Runtime, Kotlin and AndroidX from NuGet,
+// Everything is compileOnly: the app receives the core from Bindery, Kotlin and AndroidX from NuGet,
 // and the SDKs from this package (§6.4). The module AAR contains only the module's own classes.
 dependencies {
     compileOnly(files("../.bindery/bindery-core.jar"))

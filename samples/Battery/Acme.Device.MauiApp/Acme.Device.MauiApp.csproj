@@ -19,6 +19,4 @@
     <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
     <ProjectReference Include="../Acme.Device/Acme.Device.csproj" />
   </ItemGroup>
-  <!-- From source, the buildTransitive targets of the package are imported by hand. -->
-  <Import Project="$(BinderyRepoRoot)src/Bindery.Runtime/buildTransitive/Bindery.Runtime.targets" />
 </Project>

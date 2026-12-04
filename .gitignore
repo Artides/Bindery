@@ -432,7 +432,7 @@ artifacts/
 # Generated native code: rewritten at every build (D17). The generated .xcodeproj IS committed.
 **/native/**/Generated/
 **/native/**/generated/
-# BinderyCore.xcframework expanded from the Bindery.Runtime package
+# BinderyCore.xcframework expanded from the Bindery package
 **/native/**/.bindery/
 
 # Sample vendor XCFrameworks (rebuilt by samples/Vendor/build.sh; the copies under native/apple/Frameworks are committed)

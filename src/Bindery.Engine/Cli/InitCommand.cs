@@ -62,8 +62,7 @@ public static class InitCommand
             Next steps:
               1. In {Path.GetFileName(project)}:
                    <TargetFrameworks>{string.Join(';', tfms)}</TargetFrameworks>
-                   <PackageReference Include="Bindery.Runtime" Version="{Program.PackageVersion}" />
-                   <PackageReference Include="Bindery.Sdk" Version="{Program.PackageVersion}" PrivateAssets="all" />
+                   <PackageReference Include="Bindery" Version="{Program.PackageVersion}" />
               2. Declare a contract: an interface with [NativeService] (Bindery namespace).
               3. Run 'dotnet build' (or 'bindery generate'): the native handlers are created under native/, then owned by you.
               4. Commit bindery.json, native/ and the generated .xcodeproj.
