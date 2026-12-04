@@ -1,0 +1,204 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		3C23D6BCCC6E9B336391ED53 /* BinderyCore.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 70FEFEFF7A6EC77921BA2A62 /* BinderyCore.xcframework */; };
+		482B5B9BF2919FD8A8CD73B8 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 3EFD5601AAA24425BB1E1D80 /* PrivacyInfo.xcprivacy */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		70FEFEFF7A6EC77921BA2A62 /* BinderyCore.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = BinderyCore.xcframework; path = ".bindery/BinderyCore.xcframework"; sourceTree = "<group>"; };
+		20A518F6843627EEB72B900A /* AcmeDevice.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = AcmeDevice.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		F9A2926F02A9F3B7EEDF2FC8 /* Bindery.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Bindery.xcconfig; sourceTree = "<group>"; };
+		67884307C37DDBE099D78D91 /* User.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = User.xcconfig; sourceTree = "<group>"; };
+		3EFD5601AAA24425BB1E1D80 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		32F08EAD0BCB389D8E7107D9 /* Generated */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Generated; sourceTree = "<group>"; };
+		C6C27129F544B4DB1894228F /* Handlers */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Handlers; sourceTree = "<group>"; };
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		CF0615117A2AFBC9D39E4DEB /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3C23D6BCCC6E9B336391ED53 /* BinderyCore.xcframework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		A614B88E8021D0107C61771B = {
+			isa = PBXGroup;
+			children = (
+				C6C27129F544B4DB1894228F /* Handlers */,
+				32F08EAD0BCB389D8E7107D9 /* Generated */,
+				F9A2926F02A9F3B7EEDF2FC8 /* Bindery.xcconfig */,
+				67884307C37DDBE099D78D91 /* User.xcconfig */,
+				3EFD5601AAA24425BB1E1D80 /* PrivacyInfo.xcprivacy */,
+				E9DE8D9098FC1A61869BBFD4 /* Frameworks */,
+				D27E02E1A8979CBEFCFED6BB /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		E9DE8D9098FC1A61869BBFD4 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				70FEFEFF7A6EC77921BA2A62 /* BinderyCore.xcframework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		D27E02E1A8979CBEFCFED6BB /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				20A518F6843627EEB72B900A /* AcmeDevice.framework */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		C595ABCACD0F6522421A1DA8 /* AcmeDevice */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A1C903526A4903C2C4600A68 /* Build configuration list for PBXNativeTarget "AcmeDevice" */;
+			buildPhases = (
+				EE66D330C8CCA90D585F3345 /* Sources */,
+				CF0615117A2AFBC9D39E4DEB /* Frameworks */,
+				153B9BEE834C127632251B77 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				C6C27129F544B4DB1894228F /* Handlers */,
+				32F08EAD0BCB389D8E7107D9 /* Generated */,
+			);
+			name = AcmeDevice;
+			packageProductDependencies = (
+			);
+			productName = AcmeDevice;
+			productReference = 20A518F6843627EEB72B900A /* AcmeDevice.framework */;
+			productType = "com.apple.product-type.framework";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		94508BF28B1E4E7D66824CBC /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2700;
+				LastUpgradeCheck = 2700;
+			};
+			buildConfigurationList = 40539BDDAFA59CA380FC673B /* Build configuration list for PBXProject "AcmeDevice" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = A614B88E8021D0107C61771B;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = D27E02E1A8979CBEFCFED6BB /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				C595ABCACD0F6522421A1DA8 /* AcmeDevice */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		153B9BEE834C127632251B77 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				482B5B9BF2919FD8A8CD73B8 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		EE66D330C8CCA90D585F3345 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		997CF89F0EBED68AD5293C91 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				SDKROOT = iphoneos;
+				ONLY_ACTIVE_ARCH = YES;
+			};
+			name = Debug;
+		};
+		57C981754A71C97E15F3463F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				SDKROOT = iphoneos;
+			};
+			name = Release;
+		};
+		D4721258427E9F56EB030EC0 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = F9A2926F02A9F3B7EEDF2FC8 /* Bindery.xcconfig */;
+			buildSettings = {
+			};
+			name = Debug;
+		};
+		FA211C347A0C2E4B2BCCDB43 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = F9A2926F02A9F3B7EEDF2FC8 /* Bindery.xcconfig */;
+			buildSettings = {
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		40539BDDAFA59CA380FC673B /* Build configuration list for PBXProject "AcmeDevice" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				997CF89F0EBED68AD5293C91 /* Debug */,
+				57C981754A71C97E15F3463F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A1C903526A4903C2C4600A68 /* Build configuration list for PBXNativeTarget "AcmeDevice" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D4721258427E9F56EB030EC0 /* Debug */,
+				FA211C347A0C2E4B2BCCDB43 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 94508BF28B1E4E7D66824CBC /* Project object */;
+}
