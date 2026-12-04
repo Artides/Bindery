@@ -43,98 +43,98 @@ internal ref struct EnvelopeHeader
     public string? Method;
     public ResponseStatus Status;
     public ErrorInfo? Error;
-    public int PayloadStart;
-    public int PayloadLength;
+    public int PayloadOffsetBytes;
+    public int PayloadLengthBytes;
 
-    public readonly bool HasPayload => PayloadLength > 0;
+    public readonly bool HasPayload => PayloadLengthBytes > 0;
 
     public static EnvelopeHeader Parse(ReadOnlySpan<byte> message)
     {
-        var h = new EnvelopeHeader { Version = -1, PayloadStart = -1 };
+        var header = new EnvelopeHeader { Version = -1, PayloadOffsetBytes = -1 };
         bool hasType = false, hasId = false;
         try
         {
-            var r = new Utf8JsonReader(message);
-            if (!r.Read() || r.TokenType != JsonTokenType.StartObject) throw Malformed("message is not a JSON object");
-            while (r.Read() && r.TokenType == JsonTokenType.PropertyName)
+            var jsonReader = new Utf8JsonReader(message);
+            if (!jsonReader.Read() || jsonReader.TokenType != JsonTokenType.StartObject) throw Malformed("message is not a JSON object");
+            while (jsonReader.Read() && jsonReader.TokenType == JsonTokenType.PropertyName)
             {
-                if (r.ValueTextEquals("p"u8))
+                if (jsonReader.ValueTextEquals("p"u8))
                 {
-                    r.Read();
-                    int start = (int)r.TokenStartIndex;
-                    r.Skip();
-                    h.PayloadStart = start;
-                    h.PayloadLength = (int)r.BytesConsumed - start;
+                    jsonReader.Read();
+                    int payloadOffsetBytes = (int)jsonReader.TokenStartIndex;
+                    jsonReader.Skip();
+                    header.PayloadOffsetBytes = payloadOffsetBytes;
+                    header.PayloadLengthBytes = (int)jsonReader.BytesConsumed - payloadOffsetBytes;
                     continue;
                 }
-                if (r.ValueTextEquals("v"u8)) { r.Read(); h.Version = r.GetInt32(); }
-                else if (r.ValueTextEquals("t"u8)) { r.Read(); h.Type = ParseType(ref r); hasType = true; }
-                else if (r.ValueTextEquals("id"u8)) { r.Read(); h.Id = r.GetInt64(); hasId = true; }
-                else if (r.ValueTextEquals("svc"u8)) { r.Read(); h.Service = r.GetString(); }
-                else if (r.ValueTextEquals("m"u8)) { r.Read(); h.Method = r.GetString(); }
-                else if (r.ValueTextEquals("s"u8)) { r.Read(); h.Status = ParseStatus(ref r); }
-                else if (r.ValueTextEquals("e"u8)) { r.Read(); h.Error = ParseError(ref r); }
-                else { r.Read(); r.Skip(); } // unknown fields are ignored (§5.1)
+                if (jsonReader.ValueTextEquals("v"u8)) { jsonReader.Read(); header.Version = jsonReader.GetInt32(); }
+                else if (jsonReader.ValueTextEquals("t"u8)) { jsonReader.Read(); header.Type = ParseType(ref jsonReader); hasType = true; }
+                else if (jsonReader.ValueTextEquals("id"u8)) { jsonReader.Read(); header.Id = jsonReader.GetInt64(); hasId = true; }
+                else if (jsonReader.ValueTextEquals("svc"u8)) { jsonReader.Read(); header.Service = jsonReader.GetString(); }
+                else if (jsonReader.ValueTextEquals("m"u8)) { jsonReader.Read(); header.Method = jsonReader.GetString(); }
+                else if (jsonReader.ValueTextEquals("s"u8)) { jsonReader.Read(); header.Status = ParseStatus(ref jsonReader); }
+                else if (jsonReader.ValueTextEquals("e"u8)) { jsonReader.Read(); header.Error = ParseError(ref jsonReader); }
+                else { jsonReader.Read(); jsonReader.Skip(); } // unknown fields are ignored (§5.1)
             }
         }
         catch (JsonException ex) { throw Malformed(ex.Message, ex); }
         catch (InvalidOperationException ex) { throw Malformed(ex.Message, ex); }
 
-        if (h.Version != ProtocolVersion)
-            throw new BinderyProtocolException(BinderyErrorCodes.ProtocolVersion, $"unsupported protocol version {h.Version}");
+        if (header.Version != ProtocolVersion)
+            throw new BinderyProtocolException(BinderyErrorCodes.ProtocolVersion, $"unsupported protocol version {header.Version}");
         if (!hasType || !hasId) throw Malformed("missing 't' or 'id'");
-        return h;
+        return header;
     }
 
     public readonly ReadOnlySpan<byte> Payload(ReadOnlySpan<byte> message) =>
-        HasPayload ? message.Slice(PayloadStart, PayloadLength) : default;
+        HasPayload ? message.Slice(PayloadOffsetBytes, PayloadLengthBytes) : default;
 
-    private static MessageType ParseType(ref Utf8JsonReader r) =>
-        r.ValueTextEquals("req"u8) ? MessageType.Request :
-        r.ValueTextEquals("res"u8) ? MessageType.Response :
-        r.ValueTextEquals("cancel"u8) ? MessageType.Cancel :
-        r.ValueTextEquals("evt"u8) ? MessageType.Event :
-        r.ValueTextEquals("end"u8) ? MessageType.End :
-        throw Malformed($"unknown message type '{r.GetString()}'");
+    private static MessageType ParseType(ref Utf8JsonReader jsonReader) =>
+        jsonReader.ValueTextEquals("req"u8) ? MessageType.Request :
+        jsonReader.ValueTextEquals("res"u8) ? MessageType.Response :
+        jsonReader.ValueTextEquals("cancel"u8) ? MessageType.Cancel :
+        jsonReader.ValueTextEquals("evt"u8) ? MessageType.Event :
+        jsonReader.ValueTextEquals("end"u8) ? MessageType.End :
+        throw Malformed($"unknown message type '{jsonReader.GetString()}'");
 
-    private static ResponseStatus ParseStatus(ref Utf8JsonReader r) =>
-        r.ValueTextEquals("ok"u8) ? ResponseStatus.Ok :
-        r.ValueTextEquals("error"u8) ? ResponseStatus.Error :
-        r.ValueTextEquals("notImplemented"u8) ? ResponseStatus.NotImplemented :
-        r.ValueTextEquals("cancelled"u8) ? ResponseStatus.Cancelled :
-        r.ValueTextEquals("protocolError"u8) ? ResponseStatus.ProtocolError :
-        throw Malformed($"unknown status '{r.GetString()}'");
+    private static ResponseStatus ParseStatus(ref Utf8JsonReader jsonReader) =>
+        jsonReader.ValueTextEquals("ok"u8) ? ResponseStatus.Ok :
+        jsonReader.ValueTextEquals("error"u8) ? ResponseStatus.Error :
+        jsonReader.ValueTextEquals("notImplemented"u8) ? ResponseStatus.NotImplemented :
+        jsonReader.ValueTextEquals("cancelled"u8) ? ResponseStatus.Cancelled :
+        jsonReader.ValueTextEquals("protocolError"u8) ? ResponseStatus.ProtocolError :
+        throw Malformed($"unknown status '{jsonReader.GetString()}'");
 
-    private static ErrorInfo ParseError(ref Utf8JsonReader r)
+    private static ErrorInfo ParseError(ref Utf8JsonReader jsonReader)
     {
-        if (r.TokenType != JsonTokenType.StartObject) throw Malformed("'e' is not an object");
+        if (jsonReader.TokenType != JsonTokenType.StartObject) throw Malformed("'e' is not an object");
         string code = NativeServiceException.UnhandledCode, message = "";
         var details = new Dictionary<string, string>();
-        while (r.Read() && r.TokenType == JsonTokenType.PropertyName)
+        while (jsonReader.Read() && jsonReader.TokenType == JsonTokenType.PropertyName)
         {
-            if (r.ValueTextEquals("code"u8)) { r.Read(); code = r.GetString() ?? code; }
-            else if (r.ValueTextEquals("message"u8)) { r.Read(); message = r.GetString() ?? ""; }
-            else if (r.ValueTextEquals("details"u8))
+            if (jsonReader.ValueTextEquals("code"u8)) { jsonReader.Read(); code = jsonReader.GetString() ?? code; }
+            else if (jsonReader.ValueTextEquals("message"u8)) { jsonReader.Read(); message = jsonReader.GetString() ?? ""; }
+            else if (jsonReader.ValueTextEquals("details"u8))
             {
-                r.Read();
-                if (r.TokenType == JsonTokenType.StartObject)
-                    while (r.Read() && r.TokenType == JsonTokenType.PropertyName)
+                jsonReader.Read();
+                if (jsonReader.TokenType == JsonTokenType.StartObject)
+                    while (jsonReader.Read() && jsonReader.TokenType == JsonTokenType.PropertyName)
                     {
-                        string key = r.GetString()!;
-                        r.Read();
-                        details[key] = r.TokenType == JsonTokenType.String ? r.GetString()! : JsonValueText(ref r);
+                        string key = jsonReader.GetString()!;
+                        jsonReader.Read();
+                        details[key] = jsonReader.TokenType == JsonTokenType.String ? jsonReader.GetString()! : JsonValueText(ref jsonReader);
                     }
-                else r.Skip();
+                else jsonReader.Skip();
             }
-            else { r.Read(); r.Skip(); }
+            else { jsonReader.Read(); jsonReader.Skip(); }
         }
         return new ErrorInfo(code, message, details);
     }
 
-    private static string JsonValueText(ref Utf8JsonReader r)
+    private static string JsonValueText(ref Utf8JsonReader jsonReader)
     {
-        using var doc = JsonDocument.ParseValue(ref r);
-        return doc.RootElement.GetRawText();
+        using var document = JsonDocument.ParseValue(ref jsonReader);
+        return document.RootElement.GetRawText();
     }
 
     internal static BinderyProtocolException Malformed(string message, Exception? inner = null) =>
@@ -147,47 +147,47 @@ internal static class EnvelopeWriter
     [ThreadStatic] private static ArrayBufferWriter<byte>? t_buffer;
     [ThreadStatic] private static Utf8JsonWriter? t_writer;
 
-    private static Utf8JsonWriter Begin(out ArrayBufferWriter<byte> buffer)
+    private static Utf8JsonWriter ResetWriter(out ArrayBufferWriter<byte> buffer)
     {
         buffer = t_buffer ??= new ArrayBufferWriter<byte>(1024);
         buffer.ResetWrittenCount();
-        var w = t_writer ??= new Utf8JsonWriter(buffer, new JsonWriterOptions { SkipValidation = false });
-        w.Reset(buffer);
-        return w;
+        var jsonWriter = t_writer ??= new Utf8JsonWriter(buffer, new JsonWriterOptions { SkipValidation = false });
+        jsonWriter.Reset(buffer);
+        return jsonWriter;
     }
 
-    private static byte[] End(Utf8JsonWriter w, ArrayBufferWriter<byte> buffer)
+    private static byte[] FinishEnvelope(Utf8JsonWriter jsonWriter, ArrayBufferWriter<byte> buffer)
     {
-        w.WriteEndObject();
-        w.Flush();
+        jsonWriter.WriteEndObject();
+        jsonWriter.Flush();
         return buffer.WrittenSpan.ToArray();
     }
 
-    private static Utf8JsonWriter Header(string type, long id, out ArrayBufferWriter<byte> buffer)
+    private static Utf8JsonWriter WriteHeader(string type, long id, out ArrayBufferWriter<byte> buffer)
     {
-        var w = Begin(out buffer);
-        w.WriteStartObject();
-        w.WriteNumber("v"u8, EnvelopeHeader.ProtocolVersion);
-        w.WriteString("t"u8, type);
-        w.WriteNumber("id"u8, id);
-        return w;
+        var jsonWriter = ResetWriter(out buffer);
+        jsonWriter.WriteStartObject();
+        jsonWriter.WriteNumber("v"u8, EnvelopeHeader.ProtocolVersion);
+        jsonWriter.WriteString("t"u8, type);
+        jsonWriter.WriteNumber("id"u8, id);
+        return jsonWriter;
     }
 
     public static byte[] Request(long id, string service, string method, PayloadWriter? payload)
     {
-        var w = Header("req", id, out var buffer);
-        w.WriteString("svc"u8, service);
-        w.WriteString("m"u8, method);
-        w.WritePropertyName("p"u8);
-        if (payload is null) { w.WriteStartObject(); w.WriteEndObject(); }
-        else payload(w);
-        return End(w, buffer);
+        var jsonWriter = WriteHeader("req", id, out var buffer);
+        jsonWriter.WriteString("svc"u8, service);
+        jsonWriter.WriteString("m"u8, method);
+        jsonWriter.WritePropertyName("p"u8);
+        if (payload is null) { jsonWriter.WriteStartObject(); jsonWriter.WriteEndObject(); }
+        else payload(jsonWriter);
+        return FinishEnvelope(jsonWriter, buffer);
     }
 
     public static byte[] Cancel(long id)
     {
-        var w = Header("cancel", id, out var buffer);
-        return End(w, buffer);
+        var jsonWriter = WriteHeader("cancel", id, out var buffer);
+        return FinishEnvelope(jsonWriter, buffer);
     }
 
     public static byte[] Ok(long id, PayloadWriter? payload) => Response(id, "ok", null, payload);
@@ -196,41 +196,41 @@ internal static class EnvelopeWriter
 
     public static byte[] Event(long id, PayloadWriter payload)
     {
-        var w = Header("evt", id, out var buffer);
-        w.WritePropertyName("p"u8);
-        payload(w);
-        return End(w, buffer);
+        var jsonWriter = WriteHeader("evt", id, out var buffer);
+        jsonWriter.WritePropertyName("p"u8);
+        payload(jsonWriter);
+        return FinishEnvelope(jsonWriter, buffer);
     }
 
     public static byte[] End(long id, string status, ErrorInfo? error = null)
     {
-        var w = Header("end", id, out var buffer);
-        w.WriteString("s"u8, status);
-        if (error is { } e) WriteError(w, e);
-        return End(w, buffer);
+        var jsonWriter = WriteHeader("end", id, out var buffer);
+        jsonWriter.WriteString("s"u8, status);
+        if (error is { } errorInfo) WriteError(jsonWriter, errorInfo);
+        return FinishEnvelope(jsonWriter, buffer);
     }
 
     private static byte[] Response(long id, string status, ErrorInfo? error, PayloadWriter? payload)
     {
-        var w = Header("res", id, out var buffer);
-        w.WriteString("s"u8, status);
-        if (error is { } e) WriteError(w, e);
+        var jsonWriter = WriteHeader("res", id, out var buffer);
+        jsonWriter.WriteString("s"u8, status);
+        if (error is { } errorInfo) WriteError(jsonWriter, errorInfo);
         if (payload is not null)
         {
-            w.WritePropertyName("p"u8);
-            payload(w);
+            jsonWriter.WritePropertyName("p"u8);
+            payload(jsonWriter);
         }
-        return End(w, buffer);
+        return FinishEnvelope(jsonWriter, buffer);
     }
 
-    private static void WriteError(Utf8JsonWriter w, ErrorInfo e)
+    private static void WriteError(Utf8JsonWriter jsonWriter, ErrorInfo errorInfo)
     {
-        w.WriteStartObject("e"u8);
-        w.WriteString("code"u8, e.Code);
-        w.WriteString("message"u8, e.Message);
-        w.WriteStartObject("details"u8);
-        foreach (var (k, v) in e.Details) w.WriteString(k, v);
-        w.WriteEndObject();
-        w.WriteEndObject();
+        jsonWriter.WriteStartObject("e"u8);
+        jsonWriter.WriteString("code"u8, errorInfo.Code);
+        jsonWriter.WriteString("message"u8, errorInfo.Message);
+        jsonWriter.WriteStartObject("details"u8);
+        foreach (var (detailKey, detailValue) in errorInfo.Details) jsonWriter.WriteString(detailKey, detailValue);
+        jsonWriter.WriteEndObject();
+        jsonWriter.WriteEndObject();
     }
 }

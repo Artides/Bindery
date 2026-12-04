@@ -36,9 +36,9 @@ public static class DoctorCommand
 
     public sealed record Check(string Name, bool Ok, string Detail, Diagnostic? Problem = null);
 
-    public static int Run(CliOptions o, IDoctorProbe probe)
+    public static int Run(CliOptions options, IDoctorProbe probe)
     {
-        var checks = Diagnose(probe, o.Platform);
+        var checks = Diagnose(probe, options.Platform);
         foreach (var c in checks)
         {
             Console.WriteLine($"{(c.Ok ? "  ok " : "  !! ")} {c.Name,-12} {c.Detail}");

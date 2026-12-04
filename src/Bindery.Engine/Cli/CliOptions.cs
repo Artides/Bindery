@@ -107,23 +107,23 @@ public static class Tool
 /// </summary>
 public static class ProjectTargets
 {
-    public static int Run(CliOptions o, string target, IEnumerable<string> engineArgs)
+    public static int Run(CliOptions options, string target, IEnumerable<string> engineArgs)
     {
-        string project = o.ResolveProject();
-        string framework = o.Framework ?? DefaultFramework(project, o.Platform);
+        string project = options.ResolveProject();
+        string framework = options.Framework ?? DefaultFramework(project, options.Platform);
         string temp = Path.Combine(Path.GetTempPath(), "bindery-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(temp);
         try
         {
             var args = new List<string>
             {
-                "msbuild", project, "-nologo", "-verbosity:" + (o.Verbose ? "normal" : "minimal"), "-t:" + target,
-                "-p:TargetFramework=" + framework, "-p:Configuration=" + o.Configuration,
+                "msbuild", project, "-nologo", "-verbosity:" + (options.Verbose ? "normal" : "minimal"), "-t:" + target,
+                "-p:TargetFramework=" + framework, "-p:Configuration=" + options.Configuration,
                 "-p:BinderyResponseFile=" + Path.Combine(temp, "bindery.rsp"),
                 "-p:BinderyCliArgs=" + string.Join(" ", engineArgs.Select(Quote)).Replace(";", "%3B"),
             };
             bool restored = File.Exists(Path.Combine(Path.GetDirectoryName(project)!, "obj", "project.assets.json"));
-            if (o.DryRun)
+            if (options.DryRun)
             {
                 // Nothing may be written: no restore, no build of referenced projects, no stamp cleanup.
                 if (!restored) throw new ArgumentException($"{Path.GetFileName(project)} is not restored: run 'dotnet restore' before --dry-run");

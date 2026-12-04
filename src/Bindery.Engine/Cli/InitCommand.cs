@@ -25,22 +25,22 @@ public static class InitCommand
 
         """;
 
-    public static int Run(CliOptions o)
+    public static int Run(CliOptions options)
     {
-        string project = o.ResolveProject();
+        string project = options.ResolveProject();
         string dir = Path.GetDirectoryName(project)!;
-        var output = new OutputWriter { DryRun = o.DryRun };
+        var output = new OutputWriter { DryRun = options.DryRun };
         string configPath = Path.Combine(dir, BinderyConfig.FileName);
 
-        if (!File.Exists(configPath) || o.Flags.Contains("--force"))
+        if (!File.Exists(configPath) || options.Flags.Contains("--force"))
         {
             var config = new BinderyConfig();
-            config.Module.Prefix = o.Value("--prefix");
-            config.Module.Name = o.Value("--name");
+            config.Module.Prefix = options.Value("--prefix");
+            config.Module.Name = options.Value("--name");
             output.Write(configPath, config.ToJson());
         }
-        bool apple = o.Platform is null or "ios";
-        bool android = o.Platform is null or "android";
+        bool apple = options.Platform is null or "ios";
+        bool android = options.Platform is null or "android";
         output.CreateIfMissing(Path.Combine(dir, "native", ".gitignore"), NativeGitignore);
         if (apple)
         {
@@ -50,7 +50,7 @@ public static class InitCommand
         }
         if (android) output.CreateIfMissing(Path.Combine(dir, "native", "android", ".gitkeep"), "");
 
-        string verb = o.DryRun ? "would create" : "created";
+        string verb = options.DryRun ? "would create" : "created";
         foreach (var f in output.Written) Console.WriteLine($"bindery: {verb} {Path.GetRelativePath(dir, f)}");
         if (output.Written.Count == 0) Console.WriteLine("bindery: the project is already initialized");
 

@@ -5,34 +5,34 @@ namespace Bindery.Engine.Util;
 /// <summary>Indented text writer for generated sources.</summary>
 public sealed class CodeWriter(string indentUnit = "    ")
 {
-    private readonly StringBuilder _sb = new();
-    private int _indent;
+    private readonly StringBuilder _text = new();
+    private int _indentLevel;
 
     public CodeWriter Line(string text = "")
     {
-        if (text.Length == 0) { _sb.Append('\n'); return this; }
-        for (int i = 0; i < _indent; i++) _sb.Append(indentUnit);
-        _sb.Append(text).Append('\n');
+        if (text.Length == 0) { _text.Append('\n'); return this; }
+        for (int i = 0; i < _indentLevel; i++) _text.Append(indentUnit);
+        _text.Append(text).Append('\n');
         return this;
     }
 
     public CodeWriter Open(string text)
     {
         Line(text + " {");
-        _indent++;
+        _indentLevel++;
         return this;
     }
 
     public CodeWriter Close(string suffix = "")
     {
-        _indent--;
+        _indentLevel--;
         return Line("}" + suffix);
     }
 
-    public CodeWriter Indent() { _indent++; return this; }
-    public CodeWriter Outdent() { _indent--; return this; }
+    public CodeWriter Indent() { _indentLevel++; return this; }
+    public CodeWriter Outdent() { _indentLevel--; return this; }
 
-    public override string ToString() => _sb.ToString();
+    public override string ToString() => _text.ToString();
 }
 
 /// <summary>Writes generated files only when their content changes, so incremental builds stay incremental.</summary>
@@ -71,14 +71,14 @@ public sealed class OutputWriter
         return true;
     }
 
-    /// <summary>Removes files in a generated directory that this run did not produce.</summary>
-    public void Prune(string directory, IEnumerable<string> keep, string pattern = "*")
+    /// <summary>Records stale files in <see cref="Deleted"/> without removing them in a dry run.</summary>
+    public void DeleteStaleGeneratedFiles(string directory, IEnumerable<string> retainedPaths, string searchPattern = "*")
     {
         if (!Directory.Exists(directory)) return;
-        var keepSet = new HashSet<string>(keep.Select(Path.GetFullPath), StringComparer.Ordinal);
-        foreach (var file in Directory.EnumerateFiles(directory, pattern, SearchOption.AllDirectories))
+        var retainedFullPaths = new HashSet<string>(retainedPaths.Select(Path.GetFullPath), StringComparer.Ordinal);
+        foreach (var file in Directory.EnumerateFiles(directory, searchPattern, SearchOption.AllDirectories))
         {
-            if (keepSet.Contains(Path.GetFullPath(file))) continue;
+            if (retainedFullPaths.Contains(Path.GetFullPath(file))) continue;
             Deleted.Add(file);
             if (!DryRun) File.Delete(file);
         }

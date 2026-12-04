@@ -41,9 +41,9 @@ public abstract class ManagedServiceDispatcher
     /// <summary>A reader positioned on the first token of the payload object.</summary>
     protected static Utf8JsonReader OpenPayload(ReadOnlyMemory<byte> payload)
     {
-        var r = new Utf8JsonReader(payload.Span);
-        BinderyJson.Next(ref r);
-        return r;
+        var reader = new Utf8JsonReader(payload.Span);
+        BinderyJson.Next(ref reader);
+        return reader;
     }
 }
 
