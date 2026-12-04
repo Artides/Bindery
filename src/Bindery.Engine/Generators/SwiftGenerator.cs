@@ -19,11 +19,9 @@ public sealed class SwiftGenerator(ModuleModel module)
         ["BinderyRegistration.swift"] = GenerateRegistration(),
     };
 
-    // ------------------------------------------------------------------ types
-
-    public static string SwiftType(TypeRef t)
+    public static string SwiftType(TypeRef type)
     {
-        string core = t.Kind switch
+        string core = type.Kind switch
         {
             TypeKind.Bool => "Bool",
             TypeKind.String => "String",
@@ -36,60 +34,60 @@ public sealed class SwiftGenerator(ModuleModel module)
             TypeKind.DateTimeOffset => "BNDDateTimeOffset",
             TypeKind.Guid => "UUID",
             TypeKind.Bytes => "Data",
-            TypeKind.Enum or TypeKind.Dto => t.Name!,
-            TypeKind.List => $"[{SwiftType(t.Element!)}]",
-            TypeKind.Dictionary => $"[String: {SwiftType(t.Element!)}]",
+            TypeKind.Enum or TypeKind.Dto => type.Name!,
+            TypeKind.List => $"[{SwiftType(type.Element!)}]",
+            TypeKind.Dictionary => $"[String: {SwiftType(type.Element!)}]",
             _ => throw new InvalidOperationException(),
         };
-        return t.Nullable ? core + "?" : core;
+        return type.Nullable ? core + "?" : core;
     }
 
     /// <summary>The Codable representation on the wire (§5.4).</summary>
-    private static string WireType(TypeRef t)
+    private static string SwiftWireType(TypeRef t)
     {
         string core = t.Kind switch
         {
             TypeKind.Decimal => "BNDDecimal",
             TypeKind.DateTime => "BNDDate",
             TypeKind.Guid => "BNDGuid",
-            TypeKind.List => $"[{WireType(t.Element!)}]",
-            TypeKind.Dictionary => $"[String: {WireType(t.Element!)}]",
+            TypeKind.List => $"[{SwiftWireType(t.Element!)}]",
+            TypeKind.Dictionary => $"[String: {SwiftWireType(t.Element!)}]",
             _ => SwiftType(t.NonNullable),
         };
         return t.Nullable ? core + "?" : core;
     }
 
-    private static bool NeedsWrap(TypeRef t) => t.Kind switch
+    private static bool RequiresWireConversion(TypeRef t) => t.Kind switch
     {
         TypeKind.Decimal or TypeKind.DateTime or TypeKind.Guid => true,
-        TypeKind.List or TypeKind.Dictionary => NeedsWrap(t.Element!),
+        TypeKind.List or TypeKind.Dictionary => RequiresWireConversion(t.Element!),
         _ => false,
     };
 
-    private static string ToWire(TypeRef t, string expr)
+    private static string EncodeWireValueExpression(TypeRef t, string expr)
     {
-        if (!NeedsWrap(t)) return expr;
-        if (t.Nullable) return $"{expr}.map {{ {ToWire(t.NonNullable, "$0")} }}";
+        if (!RequiresWireConversion(t)) return expr;
+        if (t.Nullable) return $"{expr}.map {{ {EncodeWireValueExpression(t.NonNullable, "$0")} }}";
         return t.Kind switch
         {
             TypeKind.Decimal => $"BNDDecimal({expr})",
             TypeKind.DateTime => $"BNDDate({expr})",
             TypeKind.Guid => $"BNDGuid({expr})",
-            TypeKind.List => $"{expr}.map {{ {ToWire(t.Element!, "$0")} }}",
-            TypeKind.Dictionary => $"{expr}.mapValues {{ {ToWire(t.Element!, "$0")} }}",
+            TypeKind.List => $"{expr}.map {{ {EncodeWireValueExpression(t.Element!, "$0")} }}",
+            TypeKind.Dictionary => $"{expr}.mapValues {{ {EncodeWireValueExpression(t.Element!, "$0")} }}",
             _ => expr,
         };
     }
 
-    private static string FromWire(TypeRef t, string expr)
+    private static string DecodeWireValueExpression(TypeRef t, string expr)
     {
-        if (!NeedsWrap(t)) return expr;
-        if (t.Nullable) return $"{expr}.map {{ {FromWire(t.NonNullable, "$0")} }}";
+        if (!RequiresWireConversion(t)) return expr;
+        if (t.Nullable) return $"{expr}.map {{ {DecodeWireValueExpression(t.NonNullable, "$0")} }}";
         return t.Kind switch
         {
             TypeKind.Decimal or TypeKind.DateTime or TypeKind.Guid => $"{expr}.value",
-            TypeKind.List => $"{expr}.map {{ {FromWire(t.Element!, "$0")} }}",
-            TypeKind.Dictionary => $"{expr}.mapValues {{ {FromWire(t.Element!, "$0")} }}",
+            TypeKind.List => $"{expr}.map {{ {DecodeWireValueExpression(t.Element!, "$0")} }}",
+            TypeKind.Dictionary => $"{expr}.mapValues {{ {DecodeWireValueExpression(t.Element!, "$0")} }}",
             _ => expr,
         };
     }
@@ -120,15 +118,15 @@ public sealed class SwiftGenerator(ModuleModel module)
         foreach (var f in fields)
         {
             string read = f.Type.Nullable
-                ? $"try c.decodeIfPresent({WireType(f.Type.NonNullable)}.self, forKey: .{f.Swift})"
-                : $"try c.decode({WireType(f.Type)}.self, forKey: .{f.Swift})";
-            cw.Line($"self.{f.Swift} = {FromWire(f.Type, read)}");
+                ? $"try c.decodeIfPresent({SwiftWireType(f.Type.NonNullable)}.self, forKey: .{f.Swift})"
+                : $"try c.decode({SwiftWireType(f.Type)}.self, forKey: .{f.Swift})";
+            cw.Line($"self.{f.Swift} = {DecodeWireValueExpression(f.Type, read)}");
         }
         cw.Close();
         cw.Line();
         cw.Open($"{a}func encode(to encoder: Encoder) throws");
         if (fields.Count > 0) cw.Line("var c = encoder.container(keyedBy: CodingKeys.self)");
-        foreach (var f in fields) cw.Line($"try c.encode({ToWire(f.Type, "self." + f.Swift)}, forKey: .{f.Swift})");
+        foreach (var f in fields) cw.Line($"try c.encode({EncodeWireValueExpression(f.Type, "self." + f.Swift)}, forKey: .{f.Swift})");
         cw.Close();
         cw.Close();
     }
@@ -155,22 +153,20 @@ public sealed class SwiftGenerator(ModuleModel module)
         return cw.ToString();
     }
 
-    // ------------------------------------------------------------------ services
+    public static string ProtocolName(ServiceModel service) => service.BaseName + "Protocol";
+    public static string HandlerName(ServiceModel service) => service.BaseName;
+    public static string ClientName(ServiceModel service) => service.BaseName + "Client";
+    private static string ArgumentStructName(ServiceModel s, MethodModel m) => $"{s.BaseName}_{m.Id}_Args";
 
-    public static string ProtocolName(ServiceModel s) => s.BaseName + "Protocol";
-    public static string HandlerName(ServiceModel s) => s.BaseName;
-    public static string ClientName(ServiceModel s) => s.BaseName + "Client";
-    private static string ArgsName(ServiceModel s, MethodModel m) => $"{s.BaseName}_{m.Id}_Args";
-
-    public static string Signature(MethodModel m)
+    public static string FormatMethodSignature(MethodModel method)
     {
-        var ps = string.Join(", ", m.Parameters.Select(p => $"{Id(p.Name)}: {SwiftType(p.Type)}"));
-        string name = Id(m.Id);
-        return m.Kind switch
+        var parameters = string.Join(", ", method.Parameters.Select(parameter => $"{Id(parameter.Name)}: {SwiftType(parameter.Type)}"));
+        string name = Id(method.Id);
+        return method.Kind switch
         {
-            MethodKind.Void => $"func {name}({ps}) async throws",
-            MethodKind.Value => $"func {name}({ps}) async throws -> {SwiftType(m.Result!)}",
-            _ => $"func {name}({ps}) -> AsyncThrowingStream<{SwiftType(m.Result!)}, Error>",
+            MethodKind.Void => $"func {name}({parameters}) async throws",
+            MethodKind.Value => $"func {name}({parameters}) async throws -> {SwiftType(method.Result!)}",
+            _ => $"func {name}({parameters}) -> AsyncThrowingStream<{SwiftType(method.Result!)}, Error>",
         };
     }
 
@@ -185,7 +181,7 @@ public sealed class SwiftGenerator(ModuleModel module)
         foreach (var s in module.Services)
             foreach (var m in s.Methods.Where(m => m.Parameters.Length > 0))
             {
-                EmitCodableStruct(cw, "", ArgsName(s, m), m.Parameters.Select(p => (p.Name, p.Name, p.Type)).ToList());
+                EmitCodableStruct(cw, "", ArgumentStructName(s, m), m.Parameters.Select(p => (p.Name, p.Name, p.Type)).ToList());
                 cw.Line();
             }
 
@@ -194,7 +190,7 @@ public sealed class SwiftGenerator(ModuleModel module)
             cw.Line($"/// Implemented by `{HandlerName(s)}` in Handlers/. Contract: `{s.InterfaceFullName}` (`{s.Id}`).");
             cw.Open($"public protocol {ProtocolName(s)}: AnyObject");
             foreach (var m in s.Methods)
-                cw.Line((m.MainThread && m.Kind != MethodKind.Stream ? "@MainActor " : "") + Signature(m));
+                cw.Line((m.MainThread && m.Kind != MethodKind.Stream ? "@MainActor " : "") + FormatMethodSignature(m));
             cw.Close();
             cw.Line();
 
@@ -208,7 +204,7 @@ public sealed class SwiftGenerator(ModuleModel module)
             {
                 cw.Line($"case \"{m.Id}\":");
                 cw.Indent();
-                if (m.Parameters.Length > 0) cw.Line($"let args = try call.arguments({ArgsName(s, m)}.self)");
+                if (m.Parameters.Length > 0) cw.Line($"let args = try call.arguments({ArgumentStructName(s, m)}.self)");
                 string callArgs = string.Join(", ", m.Parameters.Select(p => $"{Id(p.Name)}: args.{p.Name}"));
                 string invoke = $"handler.{Id(m.Id)}({callArgs})";
                 switch (m.Kind)
@@ -219,11 +215,11 @@ public sealed class SwiftGenerator(ModuleModel module)
                         break;
                     case MethodKind.Value:
                         cw.Line($"let result = try await {invoke}");
-                        cw.Line($"return try .encode({ToWire(m.Result!, "result")})");
+                        cw.Line($"return try .encode({EncodeWireValueExpression(m.Result!, "result")})");
                         break;
                     default:
                         string source = m.MainThread ? $"await MainActor.run {{ {invoke} }}" : invoke;
-                        cw.Line($"return .stream({source}, {{ {ToWire(m.Result!, "$0")} }})");
+                        cw.Line($"return .stream({source}, {{ {EncodeWireValueExpression(m.Result!, "$0")} }})");
                         break;
                 }
                 cw.Outdent();
@@ -245,16 +241,16 @@ public sealed class SwiftGenerator(ModuleModel module)
             foreach (var m in s.Methods)
             {
                 cw.Line();
-                cw.Open("public " + Signature(m));
+                cw.Open("public " + FormatMethodSignature(m));
                 string args = m.Parameters.Length > 0
-                    ? $"try BinderyCodec.encode({ArgsName(s, m)}({string.Join(", ", m.Parameters.Select(p => $"{p.Name}: {Id(p.Name)}"))}))"
+                    ? $"try BinderyCodec.encode({ArgumentStructName(s, m)}({string.Join(", ", m.Parameters.Select(p => $"{p.Name}: {Id(p.Name)}"))}))"
                     : "Data(\"{}\".utf8)";
                 string invoke = $"try await BinderyCore.shared.invoke(service: \"{s.Id}\", method: \"{m.Id}\", arguments: {args})";
                 if (m.Kind == MethodKind.Void) cw.Line($"_ = {invoke}");
                 else
                 {
                     cw.Line($"let envelope = {invoke}");
-                    cw.Line($"return {FromWire(m.Result!, $"try BinderyCodec.decodeResult({WireType(m.Result!)}.self, from: envelope)")}");
+                    cw.Line($"return {DecodeWireValueExpression(m.Result!, $"try BinderyCodec.decodeResult({SwiftWireType(m.Result!)}.self, from: envelope)")}");
                 }
                 cw.Close();
             }
@@ -299,28 +295,26 @@ public sealed class SwiftGenerator(ModuleModel module)
         return cw.ToString();
     }
 
-    // ------------------------------------------------------------------ scaffolding
-
     /// <summary>Initial content of a user handler. Created once; never modified afterwards.</summary>
-    public static string ScaffoldHandler(ServiceModel s)
+    public static string ScaffoldHandler(ServiceModel service)
     {
         var cw = new CodeWriter();
         cw.Line("import Foundation");
         cw.Line("import BinderyCore");
         cw.Line();
-        cw.Line($"/// Native implementation of `{s.InterfaceFullName}` (`{s.Id}`).");
+        cw.Line($"/// Native implementation of `{service.InterfaceFullName}` (`{service.Id}`).");
         cw.Line("/// This file is yours: Bindery created it once and will never change it.");
-        cw.Open($"final class {HandlerName(s)}: {ProtocolName(s)}");
+        cw.Open($"final class {HandlerName(service)}: {ProtocolName(service)}");
         cw.Line("private let context: BinderyContext");
         cw.Line();
         cw.Open("init(context: BinderyContext)");
         cw.Line("self.context = context");
         cw.Close();
-        foreach (var m in s.Methods)
+        foreach (var method in service.Methods)
         {
             cw.Line();
-            cw.Open((m.MainThread && m.Kind != MethodKind.Stream ? "@MainActor " : "") + Signature(m));
-            if (m.Kind == MethodKind.Stream)
+            cw.Open((method.MainThread && method.Kind != MethodKind.Stream ? "@MainActor " : "") + FormatMethodSignature(method));
+            if (method.Kind == MethodKind.Stream)
                 cw.Line("AsyncThrowingStream { $0.finish(throwing: BinderyError.notImplemented) }");
             else
                 cw.Line("throw BinderyError.notImplemented");

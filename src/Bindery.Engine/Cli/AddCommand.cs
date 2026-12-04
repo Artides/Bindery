@@ -13,27 +13,27 @@ namespace Bindery.Engine.Cli;
 /// </summary>
 public static class AddCommand
 {
-    public static int Run(CliOptions o)
+    public static int Run(CliOptions options)
     {
-        string? platform = o.Positionals.FirstOrDefault() ?? o.Platform;
+        string? platform = options.Positionals.FirstOrDefault() ?? options.Platform;
         if (platform is not ("ios" or "android"))
             return Commands.Fail("usage: bindery add ios --xcframework <path> [--no-redistribute] | --spm <url> --version <v> --product <name>\n" +
                                  "       bindery add android --maven <group:artifact:version> [--repository <name>] | --aar <path> | --jar <path> [--no-redistribute]");
 
-        string dir = Path.GetDirectoryName(o.ResolveProject())!;
+        string dir = Path.GetDirectoryName(options.ResolveProject())!;
         BinderyConfig config;
         try { config = BinderyConfig.Load(dir); }
         catch (InvalidDataException ex) { return Commands.Fail(ex.Message, Codes.InvalidConfiguration); }
-        if (platform == "android") return AddAndroid(o, dir, config);
+        if (platform == "android") return AddAndroid(options, dir, config);
 
         int exit = 0;
-        foreach (var path in o.All("--xcframework")) exit |= AddXcframework(o, dir, config, path);
-        if (o.Value("--spm") is { } url) exit |= AddSwiftPackage(o, config, url);
-        if (o.All("--xcframework").Count == 0 && o.Value("--spm") is null)
+        foreach (var path in options.All("--xcframework")) exit |= AddXcframework(options, dir, config, path);
+        if (options.Value("--spm") is { } url) exit |= AddSwiftPackage(options, config, url);
+        if (options.All("--xcframework").Count == 0 && options.Value("--spm") is null)
             return Commands.Fail("nothing to add: use --xcframework or --spm");
         if (exit != 0) return exit;
 
-        if (o.DryRun) Console.WriteLine($"bindery: would update {BinderyConfig.FileName}:\n{config.ToJson()}");
+        if (options.DryRun) Console.WriteLine($"bindery: would update {BinderyConfig.FileName}:\n{config.ToJson()}");
         else
         {
             config.Save(dir);

@@ -18,34 +18,34 @@ public static class BinderyJson
         new(BinderyErrorCodes.Codec, message, inner);
 
     // float / double: NaN and infinities have no JSON representation.
-    public static void WriteDouble(Utf8JsonWriter w, double value)
+    public static void WriteDouble(Utf8JsonWriter writer, double value)
     {
         if (!double.IsFinite(value)) throw CodecError($"{value} cannot be represented in JSON");
-        w.WriteNumberValue(value);
+        writer.WriteNumberValue(value);
     }
 
-    public static void WriteSingle(Utf8JsonWriter w, float value)
+    public static void WriteSingle(Utf8JsonWriter writer, float value)
     {
         if (!float.IsFinite(value)) throw CodecError($"{value} cannot be represented in JSON");
-        w.WriteNumberValue(value);
+        writer.WriteNumberValue(value);
     }
 
     // decimal: invariant-culture string.
-    public static void WriteDecimal(Utf8JsonWriter w, decimal value) =>
-        w.WriteStringValue(value.ToString(CultureInfo.InvariantCulture));
+    public static void WriteDecimal(Utf8JsonWriter writer, decimal value) =>
+        writer.WriteStringValue(value.ToString(CultureInfo.InvariantCulture));
 
-    public static decimal ReadDecimal(ref Utf8JsonReader r)
+    public static decimal ReadDecimal(ref Utf8JsonReader reader)
     {
-        string? s = r.TokenType == JsonTokenType.String ? r.GetString() : throw CodecError("decimal must be a string");
-        try { return decimal.Parse(s!, NumberStyles.Float, CultureInfo.InvariantCulture); }
+        string? valueText = reader.TokenType == JsonTokenType.String ? reader.GetString() : throw CodecError("decimal must be a string");
+        try { return decimal.Parse(valueText!, NumberStyles.Float, CultureInfo.InvariantCulture); }
         catch (Exception ex) when (ex is FormatException or OverflowException)
         {
-            throw CodecError($"'{s}' is not a valid decimal", ex);
+            throw CodecError($"'{valueText}' is not a valid decimal", ex);
         }
     }
 
     // DateTime: RFC 3339 in UTC with 'Z'; Local is converted, Unspecified is treated as UTC.
-    public static void WriteDateTime(Utf8JsonWriter w, DateTime value)
+    public static void WriteDateTime(Utf8JsonWriter writer, DateTime value)
     {
         var utc = value.Kind switch
         {
@@ -53,67 +53,67 @@ public static class BinderyJson
             DateTimeKind.Unspecified => DateTime.SpecifyKind(value, DateTimeKind.Utc),
             _ => value,
         };
-        w.WriteStringValue(utc.ToString(DateTimeFormat, CultureInfo.InvariantCulture));
+        writer.WriteStringValue(utc.ToString(DateTimeFormat, CultureInfo.InvariantCulture));
     }
 
-    public static DateTime ReadDateTime(ref Utf8JsonReader r)
+    public static DateTime ReadDateTime(ref Utf8JsonReader reader)
     {
-        string s = r.GetString() ?? throw CodecError("date must be a string");
-        if (!DateTimeOffset.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var dto))
-            throw CodecError($"'{s}' is not an RFC 3339 date");
-        return dto.UtcDateTime;
+        string valueText = reader.GetString() ?? throw CodecError("date must be a string");
+        if (!DateTimeOffset.TryParse(valueText, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var parsedDate))
+            throw CodecError($"'{valueText}' is not an RFC 3339 date");
+        return parsedDate.UtcDateTime;
     }
 
-    public static void WriteDateTimeOffset(Utf8JsonWriter w, DateTimeOffset value) =>
-        w.WriteStringValue(value.ToString(DateTimeOffsetFormat, CultureInfo.InvariantCulture));
+    public static void WriteDateTimeOffset(Utf8JsonWriter writer, DateTimeOffset value) =>
+        writer.WriteStringValue(value.ToString(DateTimeOffsetFormat, CultureInfo.InvariantCulture));
 
-    public static DateTimeOffset ReadDateTimeOffset(ref Utf8JsonReader r)
+    public static DateTimeOffset ReadDateTimeOffset(ref Utf8JsonReader reader)
     {
-        string s = r.GetString() ?? throw CodecError("date must be a string");
-        if (!DateTimeOffset.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var dto))
-            throw CodecError($"'{s}' is not an RFC 3339 date");
-        return dto;
+        string valueText = reader.GetString() ?? throw CodecError("date must be a string");
+        if (!DateTimeOffset.TryParse(valueText, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var parsedDate))
+            throw CodecError($"'{valueText}' is not an RFC 3339 date");
+        return parsedDate;
     }
 
     // Guid: 36 lower-case characters.
-    public static void WriteGuid(Utf8JsonWriter w, Guid value) => w.WriteStringValue(value.ToString("D"));
+    public static void WriteGuid(Utf8JsonWriter writer, Guid value) => writer.WriteStringValue(value.ToString("D"));
 
-    public static Guid ReadGuid(ref Utf8JsonReader r) =>
-        Guid.TryParse(r.GetString(), out var g) ? g : throw CodecError("invalid GUID");
+    public static Guid ReadGuid(ref Utf8JsonReader reader) =>
+        Guid.TryParse(reader.GetString(), out var guid) ? guid : throw CodecError("invalid GUID");
 
     // byte[]: standard Base64.
-    public static void WriteBytes(Utf8JsonWriter w, byte[] value) => w.WriteBase64StringValue(value);
+    public static void WriteBytes(Utf8JsonWriter writer, byte[] value) => writer.WriteBase64StringValue(value);
 
-    public static byte[] ReadBytes(ref Utf8JsonReader r) =>
-        r.TryGetBytesFromBase64(out var bytes) ? bytes : throw CodecError("invalid Base64");
+    public static byte[] ReadBytes(ref Utf8JsonReader reader) =>
+        reader.TryGetBytesFromBase64(out var bytes) ? bytes : throw CodecError("invalid Base64");
 
-    public static string ReadString(ref Utf8JsonReader r) =>
-        r.TokenType == JsonTokenType.String ? r.GetString()! : throw CodecError($"expected a string, found {r.TokenType}");
+    public static string ReadString(ref Utf8JsonReader reader) =>
+        reader.TokenType == JsonTokenType.String ? reader.GetString()! : throw CodecError($"expected a string, found {reader.TokenType}");
 
-    public static bool ReadBoolean(ref Utf8JsonReader r) =>
-        r.TokenType is JsonTokenType.True or JsonTokenType.False ? r.GetBoolean() : throw CodecError($"expected a boolean, found {r.TokenType}");
+    public static bool ReadBoolean(ref Utf8JsonReader reader) =>
+        reader.TokenType is JsonTokenType.True or JsonTokenType.False ? reader.GetBoolean() : throw CodecError($"expected a boolean, found {reader.TokenType}");
 
-    public static int ReadInt32(ref Utf8JsonReader r) =>
-        r.TokenType == JsonTokenType.Number && r.TryGetInt32(out int v) ? v : throw CodecError("expected a 32-bit integer");
+    public static int ReadInt32(ref Utf8JsonReader reader) =>
+        reader.TokenType == JsonTokenType.Number && reader.TryGetInt32(out int v) ? v : throw CodecError("expected a 32-bit integer");
 
-    public static long ReadInt64(ref Utf8JsonReader r) =>
-        r.TokenType == JsonTokenType.Number && r.TryGetInt64(out long v) ? v : throw CodecError("expected a 64-bit integer");
+    public static long ReadInt64(ref Utf8JsonReader reader) =>
+        reader.TokenType == JsonTokenType.Number && reader.TryGetInt64(out long v) ? v : throw CodecError("expected a 64-bit integer");
 
-    public static double ReadDouble(ref Utf8JsonReader r) =>
-        r.TokenType == JsonTokenType.Number ? r.GetDouble() : throw CodecError("expected a number");
+    public static double ReadDouble(ref Utf8JsonReader reader) =>
+        reader.TokenType == JsonTokenType.Number ? reader.GetDouble() : throw CodecError("expected a number");
 
-    public static float ReadSingle(ref Utf8JsonReader r) =>
-        r.TokenType == JsonTokenType.Number ? r.GetSingle() : throw CodecError("expected a number");
+    public static float ReadSingle(ref Utf8JsonReader reader) =>
+        reader.TokenType == JsonTokenType.Number ? reader.GetSingle() : throw CodecError("expected a number");
 
     /// <summary>Advances to the next token, failing on truncated input.</summary>
-    public static void Next(ref Utf8JsonReader r)
+    public static void Next(ref Utf8JsonReader reader)
     {
-        if (!r.Read()) throw CodecError("unexpected end of payload");
+        if (!reader.Read()) throw CodecError("unexpected end of payload");
     }
 
-    public static void Expect(ref Utf8JsonReader r, JsonTokenType type)
+    public static void Expect(ref Utf8JsonReader reader, JsonTokenType type)
     {
-        if (r.TokenType != type) throw CodecError($"expected {type}, found {r.TokenType}");
+        if (reader.TokenType != type) throw CodecError($"expected {type}, found {reader.TokenType}");
     }
 
     public static Exception MissingProperty(string type, string property) =>
@@ -122,47 +122,47 @@ public static class BinderyJson
     public static Exception UnknownEnum(string type, string? value) =>
         CodecError($"'{value}' is not a member of {type}");
 
-    public static List<T> ReadList<T>(ref Utf8JsonReader r, PayloadReader<T> item)
+    public static List<T> ReadList<T>(ref Utf8JsonReader reader, PayloadReader<T> readItem)
     {
-        Expect(ref r, JsonTokenType.StartArray);
+        Expect(ref reader, JsonTokenType.StartArray);
         var list = new List<T>();
         while (true)
         {
-            Next(ref r);
-            if (r.TokenType == JsonTokenType.EndArray) return list;
-            list.Add(item(ref r));
+            Next(ref reader);
+            if (reader.TokenType == JsonTokenType.EndArray) return list;
+            list.Add(readItem(ref reader));
         }
     }
 
-    public static Dictionary<string, T> ReadDictionary<T>(ref Utf8JsonReader r, PayloadReader<T> item)
+    public static Dictionary<string, T> ReadDictionary<T>(ref Utf8JsonReader reader, PayloadReader<T> readItem)
     {
-        Expect(ref r, JsonTokenType.StartObject);
+        Expect(ref reader, JsonTokenType.StartObject);
         var map = new Dictionary<string, T>();
         while (true)
         {
-            Next(ref r);
-            if (r.TokenType == JsonTokenType.EndObject) return map;
-            string key = r.GetString()!;
-            Next(ref r);
-            map[key] = item(ref r);
+            Next(ref reader);
+            if (reader.TokenType == JsonTokenType.EndObject) return map;
+            string key = reader.GetString()!;
+            Next(ref reader);
+            map[key] = readItem(ref reader);
         }
     }
 
-    public static void WriteList<T>(Utf8JsonWriter w, IEnumerable<T> items, Action<Utf8JsonWriter, T> item)
+    public static void WriteList<T>(Utf8JsonWriter writer, IEnumerable<T> items, Action<Utf8JsonWriter, T> writeItem)
     {
-        w.WriteStartArray();
-        foreach (var x in items) item(w, x);
-        w.WriteEndArray();
+        writer.WriteStartArray();
+        foreach (var item in items) writeItem(writer, item);
+        writer.WriteEndArray();
     }
 
-    public static void WriteDictionary<T>(Utf8JsonWriter w, IEnumerable<KeyValuePair<string, T>> items, Action<Utf8JsonWriter, T> item)
+    public static void WriteDictionary<T>(Utf8JsonWriter writer, IEnumerable<KeyValuePair<string, T>> items, Action<Utf8JsonWriter, T> writeItem)
     {
-        w.WriteStartObject();
-        foreach (var (k, v) in items)
+        writer.WriteStartObject();
+        foreach (var (key, value) in items)
         {
-            w.WritePropertyName(k);
-            item(w, v);
+            writer.WritePropertyName(key);
+            writeItem(writer, value);
         }
-        w.WriteEndObject();
+        writer.WriteEndObject();
     }
 }

@@ -20,13 +20,11 @@
     <BinderyHostIsMac Condition="'$(BinderyHostIsMac)' == ''">$([MSBuild]::IsOSPlatform('osx'))</BinderyHostIsMac>
   </PropertyGroup>
 
-  <!-- BND3001: Apple targets build only on macOS. -->
   <Target Name="BinderyCheckHost" BeforeTargets="BinderyGenerate"
           Condition="'$(BinderyEnabled)' == 'true' And '$(BinderyPlatform)' == 'ios' And '$(BinderyHostIsMac)' != 'true'">
     <Error Code="BND3001" Text="The iOS target of a Bindery package can only be built on macOS with Xcode. Build on a Mac, or remove the iOS target framework for a local build." />
   </Target>
 
-  <!-- BND3002: never produce a package that silently lacks a declared platform. -->
   <!-- Runs in the outer (multi-target) build before the per-framework builds, so it precedes BND3001. -->
   <Target Name="BinderyCheckPack" BeforeTargets="DispatchToInnerBuilds;GenerateNuspec;_GetTargetFrameworksOutput" Condition="'$(BinderyEnabled)' == 'true'">
     <Error Code="BND3002" Condition="$(TargetFrameworks.Contains('-ios')) And '$(BinderyHostIsMac)' != 'true' And '$(_IsPacking)' == 'true'"

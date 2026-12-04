@@ -18,8 +18,8 @@ internal sealed unsafe class AndroidTransport : IBinderyTransport
 
     private static readonly object s_gate = new();
     private static bool s_initialized;
-    private static JniObjectReference s_class;   // global reference to BinderyCore
-    private static JniMethodInfo? s_send;
+    private static JniObjectReference s_coreClassGlobalRef;
+    private static JniMethodInfo? s_sendMethod;
     private static volatile Action<byte[]>? s_receiver;
 
     public void Start(Action<byte[]> receiver)
@@ -28,28 +28,28 @@ internal sealed unsafe class AndroidTransport : IBinderyTransport
         {
             s_receiver = receiver;
             if (s_initialized) return;
-            var local = JniEnvironment.Types.FindClass(CoreClass);
-            s_class = local.NewGlobalRef();
-            JniObjectReference.Dispose(ref local);
+            var localClassRef = JniEnvironment.Types.FindClass(CoreClass);
+            s_coreClassGlobalRef = localClassRef.NewGlobalRef();
+            JniObjectReference.Dispose(ref localClassRef);
 
             ReadOnlySpan<byte> name = "onMessage\0"u8, signature = "([B)V\0"u8;
             fixed (byte* n = name)
             fixed (byte* s = signature)
             {
                 delegate* unmanaged<IntPtr, IntPtr, IntPtr, void> callback = &OnMessage;
-                JniEnvironment.Types.RegisterNatives(s_class, [new JniNativeMethod(n, s, (IntPtr)callback)]);
+                JniEnvironment.Types.RegisterNatives(s_coreClassGlobalRef, [new JniNativeMethod(n, s, (IntPtr)callback)]);
             }
 
-            var initialize = JniEnvironment.StaticMethods.GetStaticMethodID(s_class, "initialize", "(Landroid/content/Context;I)I");
+            var initialize = JniEnvironment.StaticMethods.GetStaticMethodID(s_coreClassGlobalRef, "initialize", "(Landroid/content/Context;I)I");
             var args = stackalloc JniArgumentValue[2];
             args[0] = new JniArgumentValue(Android.App.Application.Context.PeerReference);
             args[1] = new JniArgumentValue(AbiVersion);
-            int rc = JniEnvironment.StaticMethods.CallStaticIntMethod(s_class, initialize, args);
-            if (rc != 0)
-                throw new BinderyProtocolException(rc == -1 ? BinderyErrorCodes.AbiMismatch : BinderyErrorCodes.BridgeInitialization,
-                    $"BinderyCore.initialize failed ({rc})");
+            int initializeStatus = JniEnvironment.StaticMethods.CallStaticIntMethod(s_coreClassGlobalRef, initialize, args);
+            if (initializeStatus != 0)
+                throw new BinderyProtocolException(initializeStatus == -1 ? BinderyErrorCodes.AbiMismatch : BinderyErrorCodes.BridgeInitialization,
+                    $"BinderyCore.initialize failed ({initializeStatus})");
 
-            s_send = JniEnvironment.StaticMethods.GetStaticMethodID(s_class, "send", "([B)V");
+            s_sendMethod = JniEnvironment.StaticMethods.GetStaticMethodID(s_coreClassGlobalRef, "send", "([B)V");
             s_initialized = true;
         }
     }
@@ -61,7 +61,7 @@ internal sealed unsafe class AndroidTransport : IBinderyTransport
         {
             fixed (byte* p = message) JniEnvironment.Arrays.SetByteArrayRegion(array, 0, message.Length, (sbyte*)p);
             var arg = new JniArgumentValue(array);
-            JniEnvironment.StaticMethods.CallStaticVoidMethod(s_class, s_send!, &arg);
+            JniEnvironment.StaticMethods.CallStaticVoidMethod(s_coreClassGlobalRef, s_sendMethod!, &arg);
         }
         finally
         {
@@ -72,16 +72,16 @@ internal sealed unsafe class AndroidTransport : IBinderyTransport
     public void Stop() => s_receiver = null;
 
     [UnmanagedCallersOnly]
-    private static void OnMessage(IntPtr jnienv, IntPtr klass, IntPtr jarray)
+    private static void OnMessage(IntPtr jniEnvironment, IntPtr javaClass, IntPtr javaByteArray)
     {
-        if (!JniEnvironment.BeginMarshalMethod(jnienv, out var envp, out _)) return;
+        if (!JniEnvironment.BeginMarshalMethod(jniEnvironment, out var marshalEnvironment, out _)) return;
         try
         {
             // The callee copies before returning (§3.1); managed work leaves the Java thread at once.
-            var array = new JniObjectReference(jarray);
-            int length = JniEnvironment.Arrays.GetArrayLength(array);
-            var copy = new byte[length];
-            fixed (byte* p = copy) JniEnvironment.Arrays.GetByteArrayRegion(array, 0, length, (sbyte*)p);
+            var array = new JniObjectReference(javaByteArray);
+            int lengthBytes = JniEnvironment.Arrays.GetArrayLength(array);
+            var copy = new byte[lengthBytes];
+            fixed (byte* p = copy) JniEnvironment.Arrays.GetByteArrayRegion(array, 0, lengthBytes, (sbyte*)p);
             s_receiver?.Invoke(copy);
         }
         catch (Exception ex)
@@ -91,7 +91,7 @@ internal sealed unsafe class AndroidTransport : IBinderyTransport
         }
         finally
         {
-            JniEnvironment.EndMarshalMethod(ref envp);
+            JniEnvironment.EndMarshalMethod(ref marshalEnvironment);
         }
     }
 }

@@ -82,11 +82,11 @@ public static class AndroidDependencies
 
             """);
         Directory.CreateDirectory(Path.Combine(workDir, "gradle", "wrapper"));
-        File.WriteAllBytes(Path.Combine(workDir, "gradle", "wrapper", "gradle-wrapper.jar"), GenerateCommand.Resource("gradle/gradle-wrapper.jar"));
+        File.WriteAllBytes(Path.Combine(workDir, "gradle", "wrapper", "gradle-wrapper.jar"), GenerateCommand.ReadEmbeddedResource("gradle/gradle-wrapper.jar"));
         File.WriteAllText(Path.Combine(workDir, "gradle", "wrapper", "gradle-wrapper.properties"),
             $"distributionUrl=https\\://services.gradle.org/distributions/gradle-{GradleProjectGenerator.GradleVersion}-bin.zip\n");
         string gradlew = Path.Combine(workDir, "gradlew");
-        File.WriteAllBytes(gradlew, GenerateCommand.Resource("gradle/gradlew"));
+        File.WriteAllBytes(gradlew, GenerateCommand.ReadEmbeddedResource("gradle/gradlew"));
         if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(gradlew, (UnixFileMode)0b111_101_101);
 
         log?.Invoke("bindery: resolving the Maven dependencies with Gradle…");
@@ -99,9 +99,9 @@ public static class AndroidDependencies
         foreach (var line in result.Output.Split('\n'))
         {
             if (!line.StartsWith("BINDERY_DEP ", StringComparison.Ordinal)) continue;
-            var p = line["BINDERY_DEP ".Length..].Trim().Split('|');
-            if (p.Length < 5) continue;
-            components.Add(new MavenComponent(p[0], p[1], p[2], p[3], p[4].Split(',', StringSplitOptions.RemoveEmptyEntries)));
+            var componentFields = line["BINDERY_DEP ".Length..].Trim().Split('|');
+            if (componentFields.Length < 5) continue;
+            components.Add(new MavenComponent(componentFields[0], componentFields[1], componentFields[2], componentFields[3], componentFields[4].Split(',', StringSplitOptions.RemoveEmptyEntries)));
         }
         return components;
     }

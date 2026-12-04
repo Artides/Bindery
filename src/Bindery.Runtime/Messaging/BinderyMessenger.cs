@@ -19,10 +19,10 @@ public sealed class BinderyMessenger : IDisposable
     private readonly IBinderyTransport _transport;
     private readonly ILogger _logger;
     private readonly BinderyOptions _options;
-    private readonly Dictionary<string, ManagedServiceDispatcher> _managed;
-    private readonly ConcurrentDictionary<long, PendingCall> _pending = new();
-    private readonly ConcurrentDictionary<long, CancellationTokenSource> _incoming = new();
-    private long _nextId;
+    private readonly Dictionary<string, ManagedServiceDispatcher> _managedDispatchers;
+    private readonly ConcurrentDictionary<long, PendingCall> _pendingCalls = new();
+    private readonly ConcurrentDictionary<long, CancellationTokenSource> _incomingCancellations = new();
+    private long _nextRequestId;
     private volatile bool _disposed;
 
     internal BinderyMessenger(
@@ -35,18 +35,18 @@ public sealed class BinderyMessenger : IDisposable
         _transport = transport;
         _options = options;
         _logger = logger ?? NullLogger.Instance;
-        _managed = new Dictionary<string, ManagedServiceDispatcher>(StringComparer.Ordinal);
-        foreach (var d in managedServices)
-            if (!_managed.TryAdd(d.ServiceId, d))
-                throw new BinderyProtocolException(BinderyErrorCodes.DuplicateService, $"managed service '{d.ServiceId}' is registered twice");
+        _managedDispatchers = new Dictionary<string, ManagedServiceDispatcher>(StringComparer.Ordinal);
+        foreach (var dispatcher in managedServices)
+            if (!_managedDispatchers.TryAdd(dispatcher.ServiceId, dispatcher))
+                throw new BinderyProtocolException(BinderyErrorCodes.DuplicateService, $"managed service '{dispatcher.ServiceId}' is registered twice");
 
         _transport.Start(OnMessage);
         foreach (var module in modules)
         {
-            int rc = module.Register();
-            if (rc == -1) throw new BinderyProtocolException(BinderyErrorCodes.AbiMismatch, $"module '{module.Name}' was generated for a different Bindery ABI version");
-            if (rc == -2) throw new BinderyProtocolException(BinderyErrorCodes.DuplicateService, $"module '{module.Name}' registers a Service ID that is already registered");
-            if (rc != 0) throw new BinderyProtocolException(BinderyErrorCodes.BridgeInitialization, $"module '{module.Name}' failed to register ({rc})");
+            int registrationStatus = module.Register();
+            if (registrationStatus == -1) throw new BinderyProtocolException(BinderyErrorCodes.AbiMismatch, $"module '{module.Name}' was generated for a different Bindery ABI version");
+            if (registrationStatus == -2) throw new BinderyProtocolException(BinderyErrorCodes.DuplicateService, $"module '{module.Name}' registers a Service ID that is already registered");
+            if (registrationStatus != 0) throw new BinderyProtocolException(BinderyErrorCodes.BridgeInitialization, $"module '{module.Name}' failed to register ({registrationStatus})");
             _logger.LogDebug("Bindery module {Module} registered", module.Name);
         }
         BinderyLifecycle.Attach(this);
@@ -54,25 +54,25 @@ public sealed class BinderyMessenger : IDisposable
 
     // ---------------------------------------------------------------- outgoing requests
 
-    public Task<T> InvokeAsync<T>(string service, string method, PayloadWriter? arguments, PayloadReader<T> result, CancellationToken cancellationToken)
+    public Task<T> InvokeAsync<T>(string serviceId, string methodId, PayloadWriter? writeArguments, PayloadReader<T> readResult, CancellationToken cancellationToken)
     {
-        var call = new PendingRequest<T>(service, method, result);
-        Start(call, arguments, cancellationToken);
+        var call = new PendingRequest<T>(serviceId, methodId, readResult);
+        SendRequest(call, writeArguments, cancellationToken);
         return call.Task;
     }
 
-    public Task InvokeAsync(string service, string method, PayloadWriter? arguments, CancellationToken cancellationToken)
+    public Task InvokeAsync(string serviceId, string methodId, PayloadWriter? writeArguments, CancellationToken cancellationToken)
     {
-        var call = new PendingRequest<bool>(service, method, null);
-        Start(call, arguments, cancellationToken);
+        var call = new PendingRequest<bool>(serviceId, methodId, null);
+        SendRequest(call, writeArguments, cancellationToken);
         return call.Task;
     }
 
-    public async IAsyncEnumerable<T> StreamAsync<T>(string service, string method, PayloadWriter? arguments, PayloadReader<T> item,
+    public async IAsyncEnumerable<T> StreamAsync<T>(string serviceId, string methodId, PayloadWriter? writeArguments, PayloadReader<T> readEvent,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        var call = new PendingStream<T>(service, method, item, _options.EventBufferCapacity, _logger);
-        long id = Start(call, arguments, CancellationToken.None);
+        var call = new PendingStream<T>(serviceId, methodId, readEvent, _options.EventBufferCapacity, _logger);
+        long id = SendRequest(call, writeArguments, CancellationToken.None);
         try
         {
             await foreach (var value in call.Reader.ReadAllAsync(cancellationToken).ConfigureAwait(false))
@@ -81,31 +81,31 @@ public sealed class BinderyMessenger : IDisposable
         finally
         {
             // Early exit, cancellation or error on our side: tell the native producer to stop.
-            if (_pending.TryRemove(id, out _) && !_disposed) Send(EnvelopeWriter.Cancel(id), id, "cancel");
+            if (_pendingCalls.TryRemove(id, out _) && !_disposed) Send(EnvelopeWriter.Cancel(id), id, "cancel");
         }
     }
 
-    private long Start(PendingCall call, PayloadWriter? arguments, CancellationToken ct)
+    private long SendRequest(PendingCall call, PayloadWriter? arguments, CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        ct.ThrowIfCancellationRequested();
-        long id = Interlocked.Increment(ref _nextId);
+        cancellationToken.ThrowIfCancellationRequested();
+        long id = Interlocked.Increment(ref _nextRequestId);
         byte[] message = EnvelopeWriter.Request(id, call.Service, call.Method, arguments); // codec errors surface to the caller
-        _pending[id] = call;
-        if (ct.CanBeCanceled)
-            call.CancellationRegistration = ct.Register(static s =>
+        _pendingCalls[id] = call;
+        if (cancellationToken.CanBeCanceled)
+            call.CancellationRegistration = cancellationToken.Register(static s =>
             {
                 var (self, id, token) = ((BinderyMessenger, long, CancellationToken))s!;
                 self.CancelOutgoing(id, token);
-            }, (this, id, ct));
+            }, (this, id, cancellationToken));
         Send(message, id, "req");
-        if (_disposed && _pending.TryRemove(id, out _)) call.Fail(new ObjectDisposedException(nameof(BinderyMessenger)));
+        if (_disposed && _pendingCalls.TryRemove(id, out _)) call.Fail(new ObjectDisposedException(nameof(BinderyMessenger)));
         return id;
     }
 
     private void CancelOutgoing(long id, CancellationToken token)
     {
-        if (!_pending.TryRemove(id, out var call)) return;
+        if (!_pendingCalls.TryRemove(id, out var call)) return;
         call.Cancel(token);
         if (!_disposed) Send(EnvelopeWriter.Cancel(id), id, "cancel");
     }
@@ -115,78 +115,78 @@ public sealed class BinderyMessenger : IDisposable
     private void OnMessage(byte[] message)
     {
         if (_disposed) return;
-        EnvelopeHeader h;
-        try { h = EnvelopeHeader.Parse(message); }
+        EnvelopeHeader header;
+        try { header = EnvelopeHeader.Parse(message); }
         catch (BinderyProtocolException ex)
         {
             _logger.LogError(ex, "Bindery: dropped malformed message");
             return;
         }
-        Trace("←", h.Type, h.Id, h.Service, h.Method, message);
+        Trace("←", header.Type, header.Id, header.Service, header.Method, message);
 
-        switch (h.Type)
+        switch (header.Type)
         {
             case MessageType.Response:
             case MessageType.End:
-                if (_pending.TryRemove(h.Id, out var done)) done.Complete(ref h, message);
+                if (_pendingCalls.TryRemove(header.Id, out var completedCall)) completedCall.Complete(ref header, message);
                 break; // a late response after cancellation is dropped
             case MessageType.Event:
-                if (_pending.TryGetValue(h.Id, out var stream)) stream.OnEvent(ref h, message);
+                if (_pendingCalls.TryGetValue(header.Id, out var stream)) stream.OnEvent(ref header, message);
                 break;
             case MessageType.Request:
-                var request = new IncomingRequest(h.Id, h.Service ?? "", h.Method ?? "", message, h.PayloadStart, h.PayloadLength);
-                ThreadPool.UnsafeQueueUserWorkItem(static s => _ = s.self.DispatchIncomingAsync(s.request), (self: this, request), preferLocal: false);
+                var request = new IncomingRequest(header.Id, header.Service ?? "", header.Method ?? "", message, header.PayloadOffsetBytes, header.PayloadLengthBytes);
+                ThreadPool.UnsafeQueueUserWorkItem(static s => _ = s.self.DispatchIncomingRequestAndReplyAsync(s.request), (self: this, request), preferLocal: false);
                 break;
             case MessageType.Cancel:
-                if (_incoming.TryRemove(h.Id, out var cts)) cts.Cancel();
+                if (_incomingCancellations.TryRemove(header.Id, out var requestCancellation)) requestCancellation.Cancel();
                 break;
         }
     }
 
-    private readonly record struct IncomingRequest(long Id, string Service, string Method, byte[] Message, int PayloadStart, int PayloadLength)
+    private readonly record struct IncomingRequest(long Id, string Service, string Method, byte[] Message, int PayloadOffsetBytes, int PayloadLengthBytes)
     {
-        public ReadOnlyMemory<byte> Payload => PayloadLength > 0 ? Message.AsMemory(PayloadStart, PayloadLength) : "{}"u8.ToArray();
+        public ReadOnlyMemory<byte> Payload => PayloadLengthBytes > 0 ? Message.AsMemory(PayloadOffsetBytes, PayloadLengthBytes) : "{}"u8.ToArray();
     }
 
-    private async Task DispatchIncomingAsync(IncomingRequest req)
+    private async Task DispatchIncomingRequestAndReplyAsync(IncomingRequest request)
     {
         byte[] response;
-        using var cts = new CancellationTokenSource();
-        _incoming[req.Id] = cts;
+        using var requestCancellation = new CancellationTokenSource();
+        _incomingCancellations[request.Id] = requestCancellation;
         try
         {
-            if (!_managed.TryGetValue(req.Service, out var dispatcher))
-                throw new NativeMethodNotImplementedException(req.Service, req.Method);
-            response = await dispatcher.DispatchAsync(req.Id, req.Method, req.Payload, cts.Token).ConfigureAwait(false);
+            if (!_managedDispatchers.TryGetValue(request.Service, out var dispatcher))
+                throw new NativeMethodNotImplementedException(request.Service, request.Method);
+            response = await dispatcher.DispatchAsync(request.Id, request.Method, request.Payload, requestCancellation.Token).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (cts.IsCancellationRequested)
+        catch (OperationCanceledException) when (requestCancellation.IsCancellationRequested)
         {
-            response = EnvelopeWriter.Status(req.Id, "cancelled");
+            response = EnvelopeWriter.Status(request.Id, "cancelled");
         }
         catch (NativeMethodNotImplementedException)
         {
-            response = EnvelopeWriter.Status(req.Id, "notImplemented");
+            response = EnvelopeWriter.Status(request.Id, "notImplemented");
         }
         catch (NativeServiceException ex)
         {
-            response = EnvelopeWriter.Status(req.Id, "error", new ErrorInfo(ex.Code, ex.Message, ex.Details));
+            response = EnvelopeWriter.Status(request.Id, "error", new ErrorInfo(ex.Code, ex.Message, ex.Details));
         }
         catch (BinderyProtocolException ex)
         {
-            response = EnvelopeWriter.Status(req.Id, "protocolError", new ErrorInfo(ex.Code, ex.Message, new Dictionary<string, string>()));
+            response = EnvelopeWriter.Status(request.Id, "protocolError", new ErrorInfo(ex.Code, ex.Message, new Dictionary<string, string>()));
         }
         catch (Exception ex)
         {
             // The stack trace stays on this side of the boundary (§4.3).
-            _logger.LogError(ex, "Bindery: managed service {Service}.{Method} failed", req.Service, req.Method);
-            response = EnvelopeWriter.Status(req.Id, "error", new ErrorInfo(NativeServiceException.UnhandledCode, ex.Message,
+            _logger.LogError(ex, "Bindery: managed service {Service}.{Method} failed", request.Service, request.Method);
+            response = EnvelopeWriter.Status(request.Id, "error", new ErrorInfo(NativeServiceException.UnhandledCode, ex.Message,
                 new Dictionary<string, string> { ["type"] = ex.GetType().FullName ?? ex.GetType().Name }));
         }
         finally
         {
-            _incoming.TryRemove(req.Id, out _);
+            _incomingCancellations.TryRemove(request.Id, out _);
         }
-        if (!_disposed) Send(response, req.Id, "res");
+        if (!_disposed) Send(response, request.Id, "res");
     }
 
     // ---------------------------------------------------------------- plumbing
@@ -197,13 +197,13 @@ public sealed class BinderyMessenger : IDisposable
         _transport.Send(message);
     }
 
-    private void Trace(string direction, MessageType type, long id, string? svc, string? m, byte[] message)
+    private void Trace(string direction, MessageType type, long id, string? service, string? method, byte[] message)
     {
         if (!_logger.IsEnabled(LogLevel.Debug)) return;
         if (_logger.IsEnabled(LogLevel.Trace))
-            _logger.LogTrace("Bindery {Direction} {Type} {Id} {Service} {Method} {Payload}", direction, type, id, svc, m, Encoding.UTF8.GetString(message));
+            _logger.LogTrace("Bindery {Direction} {Type} {Id} {Service} {Method} {Payload}", direction, type, id, service, method, Encoding.UTF8.GetString(message));
         else
-            _logger.LogDebug("Bindery {Direction} {Type} {Id} {Service} {Method}", direction, type, id, svc, m);
+            _logger.LogDebug("Bindery {Direction} {Type} {Id} {Service} {Method}", direction, type, id, service, method);
     }
 
     private void Trace(string direction, string kind, long id, byte[] message)
@@ -220,13 +220,13 @@ public sealed class BinderyMessenger : IDisposable
         _disposed = true;
         BinderyLifecycle.Detach(this);
         _transport.Stop();
-        foreach (var id in _pending.Keys)
-            if (_pending.TryRemove(id, out var call)) call.Fail(new ObjectDisposedException(nameof(BinderyMessenger)));
-        foreach (var id in _incoming.Keys)
-            if (_incoming.TryRemove(id, out var cts)) cts.Cancel();
+        foreach (var id in _pendingCalls.Keys)
+            if (_pendingCalls.TryRemove(id, out var call)) call.Fail(new ObjectDisposedException(nameof(BinderyMessenger)));
+        foreach (var id in _incomingCancellations.Keys)
+            if (_incomingCancellations.TryRemove(id, out var requestCancellation)) requestCancellation.Cancel();
     }
 
-    internal int PendingCount => _pending.Count;
+    internal int PendingCount => _pendingCalls.Count;
 
     // ---------------------------------------------------------------- pending calls
 
@@ -236,50 +236,50 @@ public sealed class BinderyMessenger : IDisposable
         public string Method { get; } = method;
         public CancellationTokenRegistration CancellationRegistration { get; set; }
 
-        public abstract void Complete(ref EnvelopeHeader h, byte[] message);
-        public virtual void OnEvent(ref EnvelopeHeader h, byte[] message) { }
+        public abstract void Complete(ref EnvelopeHeader header, byte[] message);
+        public virtual void OnEvent(ref EnvelopeHeader header, byte[] message) { }
         public abstract void Fail(Exception error);
         public abstract void Cancel(CancellationToken token);
 
-        protected Exception? ErrorFor(ref EnvelopeHeader h) => h.Status switch
+        protected Exception? GetResponseException(ref EnvelopeHeader header) => header.Status switch
         {
             ResponseStatus.Ok => null,
-            ResponseStatus.Error => new NativeServiceException(h.Error?.Code ?? NativeServiceException.UnhandledCode, h.Error?.Message ?? "", h.Error?.Details),
+            ResponseStatus.Error => new NativeServiceException(header.Error?.Code ?? NativeServiceException.UnhandledCode, header.Error?.Message ?? "", header.Error?.Details),
             ResponseStatus.NotImplemented => new NativeMethodNotImplementedException(Service, Method),
             ResponseStatus.Cancelled => new OperationCanceledException($"{Service}.{Method} was cancelled by the native side"),
-            _ => new BinderyProtocolException(h.Error?.Code ?? BinderyErrorCodes.MalformedMessage, h.Error?.Message ?? "protocol error"),
+            _ => new BinderyProtocolException(header.Error?.Code ?? BinderyErrorCodes.MalformedMessage, header.Error?.Message ?? "protocol error"),
         };
     }
 
     private sealed class PendingRequest<T>(string service, string method, PayloadReader<T>? reader) : PendingCall(service, method)
     {
-        private readonly TaskCompletionSource<T> _tcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public Task<T> Task => _tcs.Task;
+        private readonly TaskCompletionSource<T> _completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public Task<T> Task => _completion.Task;
 
-        public override void Complete(ref EnvelopeHeader h, byte[] message)
+        public override void Complete(ref EnvelopeHeader header, byte[] message)
         {
             CancellationRegistration.Dispose();
-            if (ErrorFor(ref h) is { } error) { _tcs.TrySetException(error); return; }
-            if (reader is null || !h.HasPayload) { _tcs.TrySetResult(default!); return; }
+            if (GetResponseException(ref header) is { } error) { _completion.TrySetException(error); return; }
+            if (reader is null || !header.HasPayload) { _completion.TrySetResult(default!); return; }
             try
             {
-                var r = new Utf8JsonReader(h.Payload(message));
-                BinderyJson.Next(ref r);
-                _tcs.TrySetResult(reader(ref r));
+                var jsonReader = new Utf8JsonReader(header.Payload(message));
+                BinderyJson.Next(ref jsonReader);
+                _completion.TrySetResult(reader(ref jsonReader));
             }
             catch (Exception ex) when (ex is JsonException or InvalidOperationException or BinderyProtocolException or FormatException)
             {
-                _tcs.TrySetException(ex as BinderyProtocolException ?? BinderyJson.CodecError($"{Service}.{Method}: {ex.Message}", ex));
+                _completion.TrySetException(ex as BinderyProtocolException ?? BinderyJson.CodecError($"{Service}.{Method}: {ex.Message}", ex));
             }
         }
 
         public override void Fail(Exception error)
         {
             CancellationRegistration.Dispose();
-            _tcs.TrySetException(error);
+            _completion.TrySetException(error);
         }
 
-        public override void Cancel(CancellationToken token) => _tcs.TrySetCanceled(token);
+        public override void Cancel(CancellationToken token) => _completion.TrySetCanceled(token);
     }
 
     /// <summary>
@@ -290,7 +290,7 @@ public sealed class BinderyMessenger : IDisposable
     {
         private readonly PayloadReader<T> reader;
         private readonly Channel<T> _channel;
-        private int _dropped;
+        private int _droppedEventCount;
 
         public PendingStream(string service, string method, PayloadReader<T> reader, int capacity, ILogger logger) : base(service, method)
         {
@@ -302,23 +302,23 @@ public sealed class BinderyMessenger : IDisposable
                 SingleWriter = false,
             }, _ =>
             {
-                if (Interlocked.Increment(ref _dropped) == 1)
+                if (Interlocked.Increment(ref _droppedEventCount) == 1)
                     logger.LogWarning("Bindery: stream {Service}.{Method} dropped events: the consumer is slower than the producer (EventBufferCapacity {Capacity})",
                         service, method, capacity);
             });
         }
 
-        public int Dropped => Volatile.Read(ref _dropped);
+        public int Dropped => Volatile.Read(ref _droppedEventCount);
 
         public ChannelReader<T> Reader => _channel.Reader;
 
-        public override void OnEvent(ref EnvelopeHeader h, byte[] message)
+        public override void OnEvent(ref EnvelopeHeader header, byte[] message)
         {
             try
             {
-                var r = new Utf8JsonReader(h.Payload(message));
-                BinderyJson.Next(ref r);
-                _channel.Writer.TryWrite(reader(ref r));
+                var jsonReader = new Utf8JsonReader(header.Payload(message));
+                BinderyJson.Next(ref jsonReader);
+                _channel.Writer.TryWrite(reader(ref jsonReader));
             }
             catch (Exception ex)
             {
@@ -326,7 +326,7 @@ public sealed class BinderyMessenger : IDisposable
             }
         }
 
-        public override void Complete(ref EnvelopeHeader h, byte[] message) => _channel.Writer.TryComplete(ErrorFor(ref h));
+        public override void Complete(ref EnvelopeHeader header, byte[] message) => _channel.Writer.TryComplete(GetResponseException(ref header));
         public override void Fail(Exception error) => _channel.Writer.TryComplete(error);
         public override void Cancel(CancellationToken token) => _channel.Writer.TryComplete(new OperationCanceledException(token));
     }

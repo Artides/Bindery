@@ -34,11 +34,9 @@ public sealed class KotlinGenerator(ModuleModel module)
         $"# The module registration is reached through JNI only (D4).\n" +
         $"-keep class {PackageName(module)}.BinderyRegistration {{\n    public static int register();\n}}\n";
 
-    // ------------------------------------------------------------------ types
-
-    public static string KotlinType(TypeRef t)
+    public static string KotlinType(TypeRef type)
     {
-        string core = t.Kind switch
+        string core = type.Kind switch
         {
             TypeKind.Bool => "Boolean",
             TypeKind.String => "String",
@@ -51,12 +49,12 @@ public sealed class KotlinGenerator(ModuleModel module)
             TypeKind.DateTimeOffset => "OffsetDateTime",
             TypeKind.Guid => "UUID",
             TypeKind.Bytes => "ByteArray",
-            TypeKind.Enum or TypeKind.Dto => t.Name!,
-            TypeKind.List => $"List<{KotlinType(t.Element!)}>",
-            TypeKind.Dictionary => $"Map<String, {KotlinType(t.Element!)}>",
+            TypeKind.Enum or TypeKind.Dto => type.Name!,
+            TypeKind.List => $"List<{KotlinType(type.Element!)}>",
+            TypeKind.Dictionary => $"Map<String, {KotlinType(type.Element!)}>",
             _ => throw new InvalidOperationException(),
         };
-        return t.Nullable ? core + "?" : core;
+        return type.Nullable ? core + "?" : core;
     }
 
     /// <summary>Imports needed by the Kotlin types of a file.</summary>
@@ -81,59 +79,57 @@ public sealed class KotlinGenerator(ModuleModel module)
 
     private static string Id(string name) => Naming.KotlinIdentifier(name);
 
-    /// <summary>Kotlin expression that decodes the org.json value <paramref name="expr"/>.</summary>
-    private static string Read(TypeRef t, string expr, int depth = 0)
+    private static string DecodeJsonValueExpression(TypeRef valueType, string valueExpression, int nestingDepth = 0)
     {
-        string v = $"v{depth + 1}";
-        if (t.Nullable) return $"{Json}.nullable({expr}) {{ {v} -> {Read(t.NonNullable, v, depth + 1)} }}";
-        return t.Kind switch
+        string elementVariable = $"v{nestingDepth + 1}";
+        if (valueType.Nullable) return $"{Json}.nullable({valueExpression}) {{ {elementVariable} -> {DecodeJsonValueExpression(valueType.NonNullable, elementVariable, nestingDepth + 1)} }}";
+        return valueType.Kind switch
         {
-            TypeKind.Bool => $"{Json}.bool({expr})",
-            TypeKind.String => $"{Json}.string({expr})",
-            TypeKind.Int32 => $"{Json}.int({expr})",
-            TypeKind.Int64 => $"{Json}.long({expr})",
-            TypeKind.Single => $"{Json}.float({expr})",
-            TypeKind.Double => $"{Json}.double({expr})",
-            TypeKind.Decimal => $"{Json}.decimal({expr})",
-            TypeKind.DateTime => $"{Json}.instant({expr})",
-            TypeKind.DateTimeOffset => $"{Json}.offsetDateTime({expr})",
-            TypeKind.Guid => $"{Json}.uuid({expr})",
-            TypeKind.Bytes => $"{Json}.bytes({expr})",
-            TypeKind.Enum or TypeKind.Dto => $"{Codec}.read{t.Name}({expr})",
-            TypeKind.List => $"{Json}.list({expr}) {{ {v} -> {Read(t.Element!, v, depth + 1)} }}",
-            TypeKind.Dictionary => $"{Json}.map({expr}) {{ {v} -> {Read(t.Element!, v, depth + 1)} }}",
+            TypeKind.Bool => $"{Json}.bool({valueExpression})",
+            TypeKind.String => $"{Json}.string({valueExpression})",
+            TypeKind.Int32 => $"{Json}.int({valueExpression})",
+            TypeKind.Int64 => $"{Json}.long({valueExpression})",
+            TypeKind.Single => $"{Json}.float({valueExpression})",
+            TypeKind.Double => $"{Json}.double({valueExpression})",
+            TypeKind.Decimal => $"{Json}.decimal({valueExpression})",
+            TypeKind.DateTime => $"{Json}.instant({valueExpression})",
+            TypeKind.DateTimeOffset => $"{Json}.offsetDateTime({valueExpression})",
+            TypeKind.Guid => $"{Json}.uuid({valueExpression})",
+            TypeKind.Bytes => $"{Json}.bytes({valueExpression})",
+            TypeKind.Enum or TypeKind.Dto => $"{Codec}.read{valueType.Name}({valueExpression})",
+            TypeKind.List => $"{Json}.list({valueExpression}) {{ {elementVariable} -> {DecodeJsonValueExpression(valueType.Element!, elementVariable, nestingDepth + 1)} }}",
+            TypeKind.Dictionary => $"{Json}.map({valueExpression}) {{ {elementVariable} -> {DecodeJsonValueExpression(valueType.Element!, elementVariable, nestingDepth + 1)} }}",
             _ => throw new InvalidOperationException(),
         };
     }
 
-    /// <summary>Kotlin expression that encodes <paramref name="expr"/> as an org.json value (never null).</summary>
-    private static string Write(TypeRef t, string expr, int depth = 0)
+    /// <summary>Encodes null as <c>JSONObject.NULL</c> so the field stays present.</summary>
+    private static string EncodeJsonValueExpression(TypeRef valueType, string valueExpression, int nestingDepth = 0)
     {
-        string v = $"v{depth + 1}";
-        if (t.Nullable) return $"{Json}.writeNullable({expr}) {{ {v} -> {Write(t.NonNullable, v, depth + 1)} }}";
-        return t.Kind switch
+        string elementVariable = $"v{nestingDepth + 1}";
+        if (valueType.Nullable) return $"{Json}.writeNullable({valueExpression}) {{ {elementVariable} -> {EncodeJsonValueExpression(valueType.NonNullable, elementVariable, nestingDepth + 1)} }}";
+        return valueType.Kind switch
         {
-            TypeKind.Bool or TypeKind.String or TypeKind.Int32 or TypeKind.Int64 => expr,
-            TypeKind.Single => $"{Json}.writeFloat({expr})",
-            TypeKind.Double => $"{Json}.writeDouble({expr})",
-            TypeKind.Decimal => $"{Json}.writeDecimal({expr})",
-            TypeKind.DateTime => $"{Json}.writeInstant({expr})",
-            TypeKind.DateTimeOffset => $"{Json}.writeOffsetDateTime({expr})",
-            TypeKind.Guid => $"{Json}.writeUuid({expr})",
-            TypeKind.Bytes => $"{Json}.writeBytes({expr})",
-            TypeKind.Enum or TypeKind.Dto => $"{Codec}.write{t.Name}({expr})",
-            TypeKind.List => $"{Json}.writeList({expr}) {{ {v} -> {Write(t.Element!, v, depth + 1)} }}",
-            TypeKind.Dictionary => $"{Json}.writeMap({expr}) {{ {v} -> {Write(t.Element!, v, depth + 1)} }}",
+            TypeKind.Bool or TypeKind.String or TypeKind.Int32 or TypeKind.Int64 => valueExpression,
+            TypeKind.Single => $"{Json}.writeFloat({valueExpression})",
+            TypeKind.Double => $"{Json}.writeDouble({valueExpression})",
+            TypeKind.Decimal => $"{Json}.writeDecimal({valueExpression})",
+            TypeKind.DateTime => $"{Json}.writeInstant({valueExpression})",
+            TypeKind.DateTimeOffset => $"{Json}.writeOffsetDateTime({valueExpression})",
+            TypeKind.Guid => $"{Json}.writeUuid({valueExpression})",
+            TypeKind.Bytes => $"{Json}.writeBytes({valueExpression})",
+            TypeKind.Enum or TypeKind.Dto => $"{Codec}.write{valueType.Name}({valueExpression})",
+            TypeKind.List => $"{Json}.writeList({valueExpression}) {{ {elementVariable} -> {EncodeJsonValueExpression(valueType.Element!, elementVariable, nestingDepth + 1)} }}",
+            TypeKind.Dictionary => $"{Json}.writeMap({valueExpression}) {{ {elementVariable} -> {EncodeJsonValueExpression(valueType.Element!, elementVariable, nestingDepth + 1)} }}",
             _ => throw new InvalidOperationException(),
         };
     }
 
-    /// <summary>Reads a named field of the JSON object <paramref name="obj"/>.</summary>
-    private static string ReadField(TypeRef t, string obj, string key, string owner) => t.Nullable
-        ? Read(t, $"{Json}.optField({obj}, \"{key}\")")
-        : Read(t, $"{Json}.field({obj}, \"{key}\", \"{owner}\")");
+    private static string DecodeJsonFieldExpression(TypeRef valueType, string objectExpression, string fieldName, string ownerName) => valueType.Nullable
+        ? DecodeJsonValueExpression(valueType, $"{Json}.optField({objectExpression}, \"{fieldName}\")")
+        : DecodeJsonValueExpression(valueType, $"{Json}.field({objectExpression}, \"{fieldName}\", \"{ownerName}\")");
 
-    private void FileHeader(CodeWriter cw, IEnumerable<string> imports)
+    private void EmitFileHeader(CodeWriter cw, IEnumerable<string> imports)
     {
         cw.Line(Header);
         cw.Line("@file:Suppress(\"unused\", \"RedundantVisibilityModifier\", \"UNUSED_ANONYMOUS_PARAMETER\")");
@@ -144,13 +140,11 @@ public sealed class KotlinGenerator(ModuleModel module)
         cw.Line();
     }
 
-    // ------------------------------------------------------------------ models
-
     private string GenerateModels()
     {
         var cw = new CodeWriter();
         var types = module.Dtos.SelectMany(d => d.Properties.Select(p => p.Type));
-        FileHeader(cw, TypeImports(types).Concat(["dev.bindery.core.BinderyJson", "org.json.JSONObject"]));
+        EmitFileHeader(cw, TypeImports(types).Concat(["dev.bindery.core.BinderyJson", "org.json.JSONObject"]));
 
         foreach (var e in module.Enums)
         {
@@ -199,7 +193,7 @@ public sealed class KotlinGenerator(ModuleModel module)
                 cw.Line($"return {d.Name}(");
                 cw.Indent();
                 foreach (var p in d.Properties)
-                    cw.Line($"{Id(p.JsonName)} = {ReadField(p.Type, "o", p.JsonName, d.Name)},");
+                    cw.Line($"{Id(p.JsonName)} = {DecodeJsonFieldExpression(p.Type, "o", p.JsonName, d.Name)},");
                 cw.Outdent();
                 cw.Line(")");
             }
@@ -207,7 +201,7 @@ public sealed class KotlinGenerator(ModuleModel module)
             cw.Open($"fun write{d.Name}(value: {d.Name}): Any");
             cw.Line("val o = JSONObject()");
             foreach (var p in d.Properties)
-                cw.Line($"o.put(\"{p.JsonName}\", {Write(p.Type, "value." + Id(p.JsonName))})");
+                cw.Line($"o.put(\"{p.JsonName}\", {EncodeJsonValueExpression(p.Type, "value." + Id(p.JsonName))})");
             cw.Line("return o");
             cw.Close();
             cw.Line();
@@ -216,31 +210,29 @@ public sealed class KotlinGenerator(ModuleModel module)
         return cw.ToString();
     }
 
-    // ------------------------------------------------------------------ services
+    public static string ProtocolName(ServiceModel service) => service.BaseName + "Protocol";
+    public static string HandlerName(ServiceModel service) => service.BaseName;
+    public static string ClientName(ServiceModel service) => service.BaseName + "Client";
 
-    public static string ProtocolName(ServiceModel s) => s.BaseName + "Protocol";
-    public static string HandlerName(ServiceModel s) => s.BaseName;
-    public static string ClientName(ServiceModel s) => s.BaseName + "Client";
-
-    public static string Signature(MethodModel m)
+    public static string FormatMethodSignature(MethodModel method)
     {
-        var ps = string.Join(", ", m.Parameters.Select(p => $"{Id(p.Name)}: {KotlinType(p.Type)}"));
-        string name = Id(m.Id);
-        return m.Kind switch
+        var parameters = string.Join(", ", method.Parameters.Select(parameter => $"{Id(parameter.Name)}: {KotlinType(parameter.Type)}"));
+        string name = Id(method.Id);
+        return method.Kind switch
         {
-            MethodKind.Void => $"suspend fun {name}({ps})",
-            MethodKind.Value => $"suspend fun {name}({ps}): {KotlinType(m.Result!)}",
-            _ => $"fun {name}({ps}): Flow<{KotlinType(m.Result!)}>",
+            MethodKind.Void => $"suspend fun {name}({parameters})",
+            MethodKind.Value => $"suspend fun {name}({parameters}): {KotlinType(method.Result!)}",
+            _ => $"fun {name}({parameters}): Flow<{KotlinType(method.Result!)}>",
         };
     }
 
-    private static IEnumerable<TypeRef?> MethodTypes(IEnumerable<ServiceModel> services) =>
+    private static IEnumerable<TypeRef?> GetMethodParameterAndResultTypes(IEnumerable<ServiceModel> services) =>
         services.SelectMany(s => s.Methods).SelectMany(m => m.Parameters.Select(p => p.Type).Append(m.Result));
 
     private string GenerateServices()
     {
         var cw = new CodeWriter();
-        var imports = new List<string>(TypeImports(MethodTypes(module.Services)))
+        var imports = new List<string>(TypeImports(GetMethodParameterAndResultTypes(module.Services)))
         {
             "dev.bindery.core.BinderyCall", "dev.bindery.core.BinderyCore", "dev.bindery.core.BinderyError", "dev.bindery.core.BinderyJson",
             "dev.bindery.core.BinderyReply", "dev.bindery.core.BinderyServiceDispatcher", "org.json.JSONObject",
@@ -248,7 +240,7 @@ public sealed class KotlinGenerator(ModuleModel module)
         if (module.Services.Any(s => s.Methods.Any(m => m.Kind == MethodKind.Stream))) imports.Add("kotlinx.coroutines.flow.Flow");
         if (module.NativeServices.Any(s => s.Methods.Any(m => m.MainThread)))
             imports.AddRange(["kotlinx.coroutines.Dispatchers", "kotlinx.coroutines.withContext", "kotlinx.coroutines.flow.flowOn"]);
-        FileHeader(cw, imports);
+        EmitFileHeader(cw, imports);
 
         foreach (var s in module.NativeServices)
         {
@@ -257,7 +249,7 @@ public sealed class KotlinGenerator(ModuleModel module)
             foreach (var m in s.Methods)
             {
                 if (m.MainThread) cw.Line("/** Runs on the main thread (`[MainThread]` in the contract). */");
-                cw.Line(Signature(m));
+                cw.Line(FormatMethodSignature(m));
             }
             cw.Close();
             cw.Line();
@@ -270,7 +262,7 @@ public sealed class KotlinGenerator(ModuleModel module)
             {
                 cw.Open($"\"{m.Id}\" ->");
                 foreach (var p in m.Parameters)
-                    cw.Line($"val a_{p.Name} = {ReadField(p.Type, "args", p.Name, m.Id)}");
+                    cw.Line($"val a_{p.Name} = {DecodeJsonFieldExpression(p.Type, "args", p.Name, m.Id)}");
                 // a_ locals: a parameter may be called like the locals of this method (args, handler, result).
                 string invoke = $"handler.{Id(m.Id)}({string.Join(", ", m.Parameters.Select(p => "a_" + p.Name))})";
                 string onThread = m.MainThread ? $"withContext(Dispatchers.Main.immediate) {{ {invoke} }}" : invoke;
@@ -282,11 +274,11 @@ public sealed class KotlinGenerator(ModuleModel module)
                         break;
                     case MethodKind.Value:
                         cw.Line($"val result = {onThread}");
-                        cw.Line($"BinderyReply.Value({Write(m.Result!, "result")})");
+                        cw.Line($"BinderyReply.Value({EncodeJsonValueExpression(m.Result!, "result")})");
                         break;
                     default:
                         string flow = m.MainThread ? $"{invoke}.flowOn(Dispatchers.Main.immediate)" : invoke;
-                        cw.Line($"BinderyReply.stream({flow}) {{ v0 -> {Write(m.Result!, "v0")} }}");
+                        cw.Line($"BinderyReply.stream({flow}) {{ v0 -> {EncodeJsonValueExpression(m.Result!, "v0")} }}");
                         break;
                 }
                 cw.Close();
@@ -305,16 +297,16 @@ public sealed class KotlinGenerator(ModuleModel module)
             foreach (var m in s.Methods)
             {
                 if (m.Kind == MethodKind.Stream) continue; // rejected by the analyzer for managed services
-                cw.Open("public " + Signature(m));
+                cw.Open("public " + FormatMethodSignature(m));
                 // bnd_ locals cannot clash with parameters, which come from C# identifiers in camelCase.
                 cw.Line("val bnd_arguments = JSONObject()");
-                foreach (var p in m.Parameters) cw.Line($"bnd_arguments.put(\"{p.Name}\", {Write(p.Type, Id(p.Name))})");
+                foreach (var p in m.Parameters) cw.Line($"bnd_arguments.put(\"{p.Name}\", {EncodeJsonValueExpression(p.Type, Id(p.Name))})");
                 string invoke = $"BinderyCore.invoke(\"{s.Id}\", \"{m.Id}\", bnd_arguments)";
                 if (m.Kind == MethodKind.Void) cw.Line(invoke);
                 else
                 {
                     cw.Line($"val bnd_result = {invoke}");
-                    cw.Line($"return {Read(m.Result!, "bnd_result")}");
+                    cw.Line($"return {DecodeJsonValueExpression(m.Result!, "bnd_result")}");
                 }
                 cw.Close();
             }
@@ -330,7 +322,7 @@ public sealed class KotlinGenerator(ModuleModel module)
         var natives = module.NativeServices.ToList();
         var imports = new List<string> { "dev.bindery.core.BinderyCore", "dev.bindery.core.BinderyServiceDispatcher" };
         if (natives.Count > 0) imports.AddRange(["dev.bindery.core.BinderyContext", "dev.bindery.core.BinderyLifecycleObserver", "dev.bindery.core.BndResult"]);
-        FileHeader(cw, imports);
+        EmitFileHeader(cw, imports);
         cw.Line("/** Entry point called by the generated .NET module through JNI (`register()I`). */");
         cw.Open("public object BinderyRegistration");
         cw.Open("@JvmStatic public fun register(): Int");
@@ -360,32 +352,30 @@ public sealed class KotlinGenerator(ModuleModel module)
         return cw.ToString();
     }
 
-    // ------------------------------------------------------------------ scaffolding
-
     /// <summary>Initial content of a user handler. Created once; never modified afterwards.</summary>
-    public static string ScaffoldHandler(ModuleModel module, ServiceModel s)
+    public static string ScaffoldHandler(ModuleModel module, ServiceModel service)
     {
         var cw = new CodeWriter();
-        var imports = new List<string>(TypeImports(MethodTypes([s]))) { "dev.bindery.core.BinderyContext", "dev.bindery.core.BinderyError" };
-        if (s.Methods.Any(m => m.Kind == MethodKind.Stream)) imports.AddRange(["kotlinx.coroutines.flow.Flow", "kotlinx.coroutines.flow.flow"]);
+        var imports = new List<string>(TypeImports(GetMethodParameterAndResultTypes([service]))) { "dev.bindery.core.BinderyContext", "dev.bindery.core.BinderyError" };
+        if (service.Methods.Any(method => method.Kind == MethodKind.Stream)) imports.AddRange(["kotlinx.coroutines.flow.Flow", "kotlinx.coroutines.flow.flow"]);
         cw.Line($"package {PackageName(module)}");
         cw.Line();
         foreach (var i in imports.Distinct().Order(StringComparer.Ordinal)) cw.Line($"import {i}");
         cw.Line();
         cw.Line("/**");
-        cw.Line($" * Native implementation of `{s.InterfaceFullName}` (`{s.Id}`).");
+        cw.Line($" * Native implementation of `{service.InterfaceFullName}` (`{service.Id}`).");
         cw.Line(" * This file is yours: Bindery created it once and will never change it.");
         cw.Line(" */");
-        cw.Open($"class {HandlerName(s)}(private val context: BinderyContext) : {ProtocolName(s)}");
-        for (int i = 0; i < s.Methods.Length; i++)
+        cw.Open($"class {HandlerName(service)}(private val context: BinderyContext) : {ProtocolName(service)}");
+        for (int i = 0; i < service.Methods.Length; i++)
         {
-            var m = s.Methods[i];
+            var method = service.Methods[i];
             if (i > 0) cw.Line();
-            cw.Line(m.Kind switch
+            cw.Line(method.Kind switch
             {
-                MethodKind.Stream => $"override {Signature(m)} = flow {{ throw BinderyError.notImplemented() }}",
-                MethodKind.Void => $"override {Signature(m)} {{ throw BinderyError.notImplemented() }}",
-                _ => $"override {Signature(m)} = throw BinderyError.notImplemented()",
+                MethodKind.Stream => $"override {FormatMethodSignature(method)} = flow {{ throw BinderyError.notImplemented() }}",
+                MethodKind.Void => $"override {FormatMethodSignature(method)} {{ throw BinderyError.notImplemented() }}",
+                _ => $"override {FormatMethodSignature(method)} = throw BinderyError.notImplemented()",
             });
         }
         cw.Close();

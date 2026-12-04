@@ -22,7 +22,7 @@ internal sealed unsafe partial class AppleTransport : IBinderyTransport
     private static partial int bnd_initialize(BndHost* host);
 
     [LibraryImport(Core)]
-    private static partial void bnd_send(byte* data, int length);
+    private static partial void bnd_send(byte* data, int lengthBytes);
 
     private static readonly object s_gate = new();
     private static bool s_initialized;
@@ -51,10 +51,10 @@ internal sealed unsafe partial class AppleTransport : IBinderyTransport
     public void Stop() => s_receiver = null;
 
     [UnmanagedCallersOnly]
-    private static void OnMessage(byte* data, int length)
+    private static void OnMessage(byte* data, int lengthBytes)
     {
         // The callee copies before returning (§3.1); managed work leaves the native thread at once.
-        var copy = new ReadOnlySpan<byte>(data, length).ToArray();
+        var copy = new ReadOnlySpan<byte>(data, lengthBytes).ToArray();
         try { s_receiver?.Invoke(copy); }
         catch (Exception ex) { Console.Error.WriteLine($"Bindery: inbound message handler failed: {ex}"); }
     }
