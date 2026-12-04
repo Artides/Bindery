@@ -8,21 +8,23 @@ namespace Bindery.Engine.Cli;
 /// <c>bindery add ios --xcframework &lt;path&gt;</c> copies a vendor XCFramework into
 /// <c>native/apple/Frameworks</c>; <c>bindery add ios --spm &lt;url&gt; --version &lt;v&gt; --product &lt;p&gt;</c>
 /// declares a Swift package. Both update <c>bindery.json</c>; the next build regenerates the Xcode project.
+/// <c>bindery add android --maven g:a:v | --aar &lt;path&gt; | --jar &lt;path&gt;</c> declares an Android dependency,
+/// resolves the Maven closure with Gradle and writes <c>native/android/Bindery.Dependencies.props</c> (§6.4).
 /// </summary>
 public static class AddCommand
 {
     public static int Run(CliOptions o)
     {
         string? platform = o.Positionals.FirstOrDefault() ?? o.Platform;
-        if (platform == "android")
-            return Commands.Fail("'bindery add android' is not available yet: Android dependencies arrive with M4.");
-        if (platform != "ios")
-            return Commands.Fail("usage: bindery add ios --xcframework <path> [--no-redistribute] | --spm <url> --version <v> --product <name>");
+        if (platform is not ("ios" or "android"))
+            return Commands.Fail("usage: bindery add ios --xcframework <path> [--no-redistribute] | --spm <url> --version <v> --product <name>\n" +
+                                 "       bindery add android --maven <group:artifact:version> [--repository <name>] | --aar <path> | --jar <path> [--no-redistribute]");
 
         string dir = Path.GetDirectoryName(o.ResolveProject())!;
         BinderyConfig config;
         try { config = BinderyConfig.Load(dir); }
         catch (InvalidDataException ex) { return Commands.Fail(ex.Message, Codes.InvalidConfiguration); }
+        if (platform == "android") return AddAndroid(o, dir, config);
 
         int exit = 0;
         foreach (var path in o.All("--xcframework")) exit |= AddXcframework(o, dir, config, path);
@@ -83,6 +85,77 @@ public static class AddCommand
         existing.Version = version;
         existing.Products = existing.Products.Union(products).ToList();
         Console.WriteLine($"bindery: Swift package {url} from {version}, products {string.Join(", ", existing.Products)}");
+        return 0;
+    }
+
+    private static int AddAndroid(CliOptions o, string dir, BinderyConfig config)
+    {
+        string android = Path.Combine(dir, "native", "android");
+        bool redistribute = !o.Flags.Contains("--no-redistribute");
+        foreach (var coordinate in o.All("--maven"))
+        {
+            if (coordinate.Split(':') is not { Length: 3 } parts || parts.Any(p => p.Length == 0))
+                return Commands.Fail($"'{coordinate}' is not a Maven coordinate: use group:artifact:version");
+            config.Android.Dependencies.RemoveAll(d => d.Coordinate.StartsWith($"{parts[0]}:{parts[1]}:", StringComparison.Ordinal));
+            config.Android.Dependencies.Add(new BinderyConfig.MavenDependency { Coordinate = coordinate, Repository = o.Value("--repository"), Redistribute = redistribute });
+        }
+        foreach (var source in o.All("--aar").Concat(o.All("--jar")))
+        {
+            if (!File.Exists(source)) return Commands.Fail($"file not found: {source}");
+            string relative = "libs/" + Path.GetFileName(source);
+            string destination = Path.Combine(android, relative);
+            if (Path.GetFullPath(source) != destination)
+            {
+                Console.WriteLine($"bindery: {(o.DryRun ? "would copy" : "copying")} {Path.GetFileName(source)} to native/android/{relative}");
+                if (!o.DryRun)
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+                    File.Copy(source, destination, overwrite: true);
+                }
+            }
+            config.Android.Libraries.RemoveAll(l => l.Path == relative);
+            config.Android.Libraries.Add(new BinderyConfig.LocalLibrary { Path = relative, Redistribute = redistribute });
+        }
+
+        // Every run resolves the whole closure again: the props file always matches bindery.json.
+        IReadOnlyList<AndroidDependencyDecision> decisions;
+        string work = Path.Combine(Path.GetTempPath(), "bindery-resolve-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var components = AndroidDependencies.Resolve(config, work, Console.WriteLine);
+            decisions = components.Count == 0 ? [] : AndroidDependencies.Decide(components, config,
+                AndroidDependencies.MicrosoftPackages(Console.WriteLine), AndroidDependencies.NuGetOrgVersions(o.Verbose ? Console.WriteLine : null));
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or System.Net.Http.HttpRequestException)
+        {
+            return Commands.Fail(ex.Message, Codes.DependencyResolution);
+        }
+        finally
+        {
+            if (Directory.Exists(work)) Directory.Delete(work, recursive: true);
+        }
+
+        foreach (var d in decisions)
+            Console.WriteLine(d switch
+            {
+                AndroidDependencyDecision.NuGet n => $"  {n.Component,-60} → NuGet {n.PackageId} {n.PackageVersion}",
+                AndroidDependencyDecision.Maven m => $"  {m.Component,-60} → embedded (AndroidMavenLibrary{(m.Component.Repository == "Google" ? ", Google" : "")})",
+                _ => $"  {d.Component,-60} → ignored (packageMappings)",
+            });
+        foreach (var lib in config.Android.Libraries)
+            Console.WriteLine($"  {"native/android/" + lib.Path,-60} → embedded (AndroidLibrary)");
+
+        string props = AndroidDependencies.Props(config, decisions);
+        if (o.DryRun)
+        {
+            Console.WriteLine($"bindery: would update {BinderyConfig.FileName}:\n{config.ToJson()}");
+            Console.WriteLine($"bindery: would write native/android/{AndroidDependencies.PropsFile}:\n{props}");
+            return 0;
+        }
+        config.Save(dir);
+        Directory.CreateDirectory(android);
+        File.WriteAllText(Path.Combine(android, AndroidDependencies.PropsFile), props);
+        Console.WriteLine($"bindery: updated {BinderyConfig.FileName} and native/android/{AndroidDependencies.PropsFile}. Build the project to regenerate the Gradle project.");
         return 0;
     }
 

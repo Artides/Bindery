@@ -8,7 +8,7 @@ public static class Commands
     public static int Run(string command, IReadOnlyList<string> args) => command switch
     {
         "init" => InitCommand.Run(CliOptions.Parse(args, "--prefix", "--name")),
-        "add" => AddCommand.Run(CliOptions.Parse(args, "--xcframework", "--spm", "--version", "--product")),
+        "add" => AddCommand.Run(CliOptions.Parse(args, "--xcframework", "--spm", "--version", "--product", "--maven", "--aar", "--jar", "--repository")),
         "doctor" => DoctorCommand.Run(CliOptions.Parse(args), new SystemProbe()),
         "sync" => IsInternal(args) ? SyncCommand.RunInternal(args) : SyncCommand.Run(args),
         "generate" => RunGenerate(args),

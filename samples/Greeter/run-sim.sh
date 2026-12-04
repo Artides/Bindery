@@ -11,7 +11,11 @@ case "$APP_NAME" in
   Consumer) PROJECT=../PackageConsumer/Contoso.Greeter.Consumer; BUNDLE_ID=dev.bindery.samples.greeter.consumer ;;
   *)        PROJECT=Contoso.Greeter.App; BUNDLE_ID=dev.bindery.samples.greeter ;;
 esac
-: "${DEVELOPER_DIR:=/Applications/Xcode_27.2.app/Contents/Developer}"; export DEVELOPER_DIR
+# The iOS workload needs Xcode 27.2: the selected one (xcode-select) unless DEVELOPER_DIR says otherwise.
+case "$(xcodebuild -version 2>/dev/null | head -1)" in
+  "Xcode 27.2"*) ;;
+  *) echo "run-sim.sh: Xcode 27.2 is required; select it or export DEVELOPER_DIR" >&2; exit 2 ;;
+esac
 
 [ "$APP_NAME" = Consumer ] || dotnet build ../../src/Bindery.Engine -c "$CONFIG" -nologo -v q
 dotnet build "$PROJECT" -c "$CONFIG" -f net11.0-ios -r iossimulator-arm64 -nologo -v q "$@"

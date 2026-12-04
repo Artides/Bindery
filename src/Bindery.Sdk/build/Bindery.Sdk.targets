@@ -33,7 +33,11 @@
            Text="dotnet pack needs every declared platform: the iOS target can only be built on macOS. Bindery does not produce partial packages." />
   </Target>
 
-  <Target Name="_BinderyResolveRuntime" DependsOnTargets="ResolveReferences">
+  <!--
+    ResolveAssemblyReferences, not ResolveReferences: on Android the latter also runs _ResolveLibraryProjectImports,
+    which would read the AAR list before the Gradle build adds the module AAR (silently missing from the app).
+  -->
+  <Target Name="_BinderyResolveRuntime" DependsOnTargets="ResolveAssemblyReferences">
     <PropertyGroup>
       <!-- IntermediateOutputPath is defined after this file is imported: compute paths inside targets. -->
       <BinderyIntermediateDir>$(MSBuildProjectDirectory)/$(IntermediateOutputPath)bindery/</BinderyIntermediateDir>
@@ -46,14 +50,23 @@
       <BinderyRuntimeResources Condition="Exists('$(_BinderyRuntimeDir)Bindery.Runtime.resources.zip')">$(_BinderyRuntimeDir)Bindery.Runtime.resources.zip</BinderyRuntimeResources>
       <BinderyRuntimeResources Condition="'$(BinderyRuntimeResources)' == '' And Exists('$(_BinderyRuntimeDir)Bindery.Runtime.resources')">$(_BinderyRuntimeDir)Bindery.Runtime.resources</BinderyRuntimeResources>
     </PropertyGroup>
+    <ItemGroup Condition="'$(BinderyPlatform)' == 'android' And '$(_BinderyRuntimeDir)' != ''">
+      <_BinderyAndroidCore Include="$(_BinderyRuntimeDir)bindery-core*.aar" />
+    </ItemGroup>
+    <PropertyGroup>
+      <BinderyAndroidCore Condition="'@(_BinderyAndroidCore)' != ''">%(_BinderyAndroidCore.FullPath)</BinderyAndroidCore>
+    </PropertyGroup>
     <ItemGroup>
       <_BinderyInputs Include="@(Compile);@(_BinderyRuntimeReference);$(MSBuildProjectFullPath);$(BinderyEngineAssembly)" />
       <_BinderyInputs Include="$(BinderyConfigFile)" Condition="Exists('$(BinderyConfigFile)')" />
       <_BinderyInputs Include="$(BinderyRuntimeResources)" Condition="'$(BinderyRuntimeResources)' != '' And Exists('$(BinderyRuntimeResources)')" />
+      <_BinderyInputs Include="$(BinderyAndroidCore)" Condition="'$(BinderyAndroidCore)' != ''" />
     </ItemGroup>
     <!-- Generated/ is not in git: after a fresh clone or a manual delete, regenerate even if obj/ looks up to date. -->
     <Delete Files="$(BinderyIntermediateDir)generate.stamp"
             Condition="'$(BinderyDryRun)' != 'true' And '$(BinderyPlatform)' == 'ios' And !Exists('$(BinderyAppleDir)Generated/BinderyRegistration.swift')" />
+    <Delete Files="$(BinderyIntermediateDir)generate.stamp"
+            Condition="'$(BinderyDryRun)' != 'true' And '$(BinderyPlatform)' == 'android' And (!Exists('$(BinderyAndroidDir)bridge/src/main/kotlin/generated/BinderyRegistration.kt') Or !Exists('$(BinderyAndroidDir).bindery/bindery-core.jar'))" />
   </Target>
 
   <!-- Engine arguments, one per line, shared by the build and the CLI targets. -->
@@ -70,6 +83,7 @@
       <_BinderyArgs Include="--nullable=$(Nullable)" Condition="'$(Nullable)' != ''" />
       <_BinderyArgs Include="--define=$(DefineConstants.Replace(';', ','))" Condition="'$(DefineConstants)' != ''" />
       <_BinderyArgs Include="--runtime-resources=$(BinderyRuntimeResources)" Condition="'$(BinderyRuntimeResources)' != ''" />
+      <_BinderyArgs Include="--android-core=$(BinderyAndroidCore)" Condition="'$(BinderyAndroidCore)' != ''" />
       <_BinderyArgs Include="@(Compile->'--source=%(FullPath)')" />
       <_BinderyArgs Include="@(ReferencePath->'--reference=%(FullPath)')" />
       <_BinderyArgs Include="--verbose" Condition="'$(BinderyVerbose)' == 'true'" />
@@ -77,7 +91,7 @@
   </Target>
 
   <Target Name="BinderyGenerate" Condition="'$(BinderyEnabled)' == 'true'"
-          BeforeTargets="MaciOSPrepareForBuild;BeforeBuild;CoreCompile"
+          BeforeTargets="MaciOSPrepareForBuild;_GetBuildAndroidGradleProjectsInputs;BeforeBuild;CoreCompile"
           DependsOnTargets="_BinderyPrepareArguments"
           Inputs="@(_BinderyInputs)" Outputs="$(BinderyIntermediateDir)generate.stamp">
     <MakeDir Directories="$(BinderyIntermediateDir)" />
@@ -105,7 +119,7 @@
     workload evaluates the Condition of _BuildXcodeProjects (item count), hence MaciOSPrepareForBuild.
   -->
   <Target Name="BinderyIncludeGenerated" Condition="'$(BinderyEnabled)' == 'true'"
-          AfterTargets="BinderyGenerate" BeforeTargets="MaciOSPrepareForBuild;BeforeBuild;CoreCompile">
+          AfterTargets="BinderyGenerate" BeforeTargets="MaciOSPrepareForBuild;_GetBuildAndroidGradleProjectsInputs;BeforeBuild;CoreCompile">
     <ItemGroup>
       <Compile Include="$(BinderyIntermediateDir)*.g.cs" />
       <!-- Globs match files only: find the project through its project.pbxproj. -->
@@ -130,6 +144,20 @@
       <NativeReference Include="@(_BinderyVendorFramework)" Kind="Framework" />
     </ItemGroup>
   </Target>
+
+  <!--
+    Android: the workload builds native/android (module "bridge") with Gradle and adds the module AAR as an
+    AndroidLibrary that is packed into lib/net11.0-android/. The item is static: the Gradle files may not exist
+    before the first generation, and the workload only reads them when its target runs.
+  -->
+  <ItemGroup Condition="'$(BinderyEnabled)' == 'true' And '$(BinderyPlatform)' == 'android'">
+    <AndroidGradleProject Include="$(BinderyAndroidDir)build.gradle.kts" ModuleName="bridge"
+                          Configuration="$(Configuration)" Bind="false" Pack="true" Visible="false" />
+  </ItemGroup>
+
+  <!-- SDK dependencies written by `bindery add android` (PackageReference must exist at restore). -->
+  <Import Project="$(BinderyAndroidDir)Bindery.Dependencies.props"
+          Condition="'$(BinderyEnabled)' == 'true' And '$(BinderyPlatform)' == 'android' And Exists('$(BinderyAndroidDir)Bindery.Dependencies.props')" />
 
   <Import Project="$(MSBuildThisFileDirectory)Bindery.NativeResources.targets" Condition="'$(BinderyPlatform)' == 'ios'" />
 </Project>

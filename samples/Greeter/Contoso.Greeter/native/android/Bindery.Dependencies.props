@@ -1,0 +1,15 @@
+<Project>
+  <!--
+    Written by 'bindery add android' from bindery.json (§6.4). Do not edit: change bindery.json and run
+    'bindery add android' again. NuGet packages provide what .NET for Android maps (XA4242); the rest
+    travels in this package as AndroidMavenLibrary or AndroidLibrary, without bindings.
+  -->
+  <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+    <!-- androidx.annotation:annotation:1.1.0 -->
+    <PackageReference Include="Xamarin.AndroidX.Annotation" Version="1.11.0" />
+    <AndroidMavenLibrary Include="com.atlassian.commonmark:commonmark" Version="0.13.0" Bind="false" Pack="true" Visible="false" />
+    <AndroidMavenLibrary Include="io.noties.markwon:core" Version="4.6.2" Bind="false" Pack="true" Visible="false" />
+    <AndroidLibrary Include="$(MSBuildThisFileDirectory)libs/contoso-analytics.aar" Bind="false" Pack="true" Visible="false" />
+    <AndroidLibrary Include="$(MSBuildThisFileDirectory)libs/contoso-crypto.jar" Bind="false" Pack="true" Visible="false" />
+  </ItemGroup>
+</Project>

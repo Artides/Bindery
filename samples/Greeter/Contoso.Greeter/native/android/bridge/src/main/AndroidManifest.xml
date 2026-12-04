@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Permissions and components of the module, merged into the app's manifest. This file is yours. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity android:name="dev.bindery.generated.contosogreeter.EchoResultActivity" android:exported="false"
+                  android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+    </application>
+</manifest>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Tracks the foreground activity from process start: no code in the host app (§4.5). -->
+        <provider
+            android:name="dev.bindery.core.BinderyInitProvider"
+            android:authorities="${applicationId}.bindery-init"
+            android:exported="false" />
+        <!-- Transparent activity that starts intents for a result and requests permissions (§4.5). -->
+        <activity
+            android:name="dev.bindery.core.BinderyResultActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+    </application>
+</manifest>

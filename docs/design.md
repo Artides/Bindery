@@ -39,10 +39,10 @@ Ogni assunzione è chiusa da uno spike indicato nel registro dei rischi.
 2. Java.Interop in .NET 11 permette di registrare metodi nativi con puntatori a funzione. **Vera (M0):** `JniEnvironment.Types.RegisterNatives(JniObjectReference, ReadOnlySpan<JniNativeMethod>)`.
 3. ~~`dotnet pack` impacchetta i `NativeReference` di una class library non-binding nel sidecar `.resources`.~~ **Falsa (M0):** il workload crea il sidecar solo nei binding project. `Bindery.Sdk` chiama direttamente il task `CreateBindingResourcePackage`; da lì in poi `pack` e il consumo funzionano senza altro (R2).
 4. La toolchain Swift di Xcode 27 espone `@_cdecl` o l'equivalente ufficiale `@c`. **Vera (M0):** Swift 6.4 supporta `@c`.
-5. I pacchetti NuGet di Kotlin stdlib e kotlinx.coroutines sono disponibili per `net11.0-android`. **Stdlib verificata in M0** (`Xamarin.Kotlin.StdLib`).
+5. I pacchetti NuGet di Kotlin stdlib e kotlinx.coroutines sono disponibili per `net11.0-android`. **Vera:** stdlib in M0 (`Xamarin.Kotlin.StdLib`), coroutines in M4 (`Xamarin.KotlinX.Coroutines.Android` 1.10.2.3, dipendenza di `Bindery.Runtime`).
 6. .NET for Android applica con R8 il file `proguard.txt` contenuto negli AAR. **Vera (M0).**
 7. Il debugger Java e il debugger .NET si agganciano insieme allo stesso processo Android su CoreCLR.
-8. `add` può leggere in modo automatico il pacchetto NuGet che .NET for Android suggerisce per un artefatto Maven (errore XA4242 della verifica delle dipendenze Java).
+8. `add` può leggere in modo automatico il pacchetto NuGet che .NET for Android suggerisce per un artefatto Maven (errore XA4242 della verifica delle dipendenze Java). **Vera (M4), in altra forma:** `add` non interpreta l'errore ma legge la stessa mappa (`microsoft-packages-*.json`, dalla cache del workload o da aka.ms). La versione NuGet non è quella Maven: si sceglie la stabile più alta con la stessa major ([m4-esito.md](m4-esito.md)).
 
 ## 1. Sintesi delle decisioni
 

@@ -12,15 +12,16 @@ Legenda: `[x]` completato e verificato · `[~]` completato con una riserva (vedi
 | M1 — Fetta verticale iOS | ✅ Completata | [m1-esito.md](m1-esito.md) |
 | M2 — Comunicazione completa iOS | ✅ Completata, una decisione aperta | [m2-esito.md](m2-esito.md) |
 | M3 — Dipendenze e packaging iOS | ✅ Completata, due verifiche manuali | [m3-esito.md](m3-esito.md) |
-| M4 — Android (fine dell'MVP) | ⏭️ **Prossima** | — |
-| M5 — Consolidamento | Da fare | — |
+| M4 — Android (fine dell'MVP) | ✅ Completata, una verifica manuale e un criterio da confrontare col prompt | [m4-esito.md](m4-esito.md) |
+| M5 — Consolidamento | 🚧 **Prossima** | — |
 
-**Punto attuale:** M3 chiusa il 3 dicembre 2026. Si riparte da M4, dopo aver deciso la contropressione degli eventi (cambia il protocollo).
+**Punto attuale:** M4 chiusa il 3 dicembre 2026: l'MVP gira su iOS e Android, da sorgenti e da pacchetto. Restano i breakpoint Swift/Kotlin (manuale) e il confronto con gli otto punti della Definition of Success. Prossima: M5.
 
 ## Decisioni aperte
 
-- [ ] **Contropressione degli eventi** (da M2): §4.3 scarta gli eventi oltre `EventBufferCapacity`, il criterio M2 chiede 1.000 eventi completi. Proposta: crediti dal lato .NET. Da decidere prima di M4, perché cambia il protocollo. Vedi [m2-esito.md](m2-esito.md#punti-da-decidere).
-- [ ] **Push in MAUI** (da M2): MAUI 11 non espone eventi push su iOS, quindi restano una riga per hook anche con Bindery.Maui. Accettare o cercare un'alternativa.
+- [x] **Contropressione degli eventi** (da M2): decisa il 3 dicembre 2026, **resta lo scarto** di §4.3. Nessun cambio di protocollo; chi ha produttori a raffica alza `EventBufferCapacity`, e il primo scarto di ogni flusso produce un avviso su `ILogger`. Il criterio M2 resta `[~]` per scelta. Vedi [m2-esito.md](m2-esito.md#punti-da-decidere).
+- [x] **Push in MAUI** (da M2): decisa il 3 dicembre 2026, si accetta. Su iOS le push restano una riga per hook nel `MauiUIApplicationDelegate` anche con Bindery.Maui; va scritto nella guida (M5).
+- [ ] **Definition of Success** (da M4): gli otto punti stanno nel prompt originale, che non è nel repository. Va riportato l'elenco (in `design.md` o qui) per spuntarli contro l'esempio Greeter, che usa già SDK reali (Markwon da Maven, swift-numerics da SPM).
 
 ## M0 — Spike interop ✅
 
@@ -68,16 +69,14 @@ Legenda: `[x]` completato e verificato · `[~]` completato con una riserva (vedi
 - [x] Il privacy manifest del modulo (e quello dell'SDK dinamico) è nel bundle dell'app compilata
 - [~] `dotnet pack` su Linux fallisce con BND3002: verificato simulando l'host (`-p:BinderyHostIsMac=false`), non su una macchina Linux
 
-## M4 — Android (fine dell'MVP)
+## M4 — Android (fine dell'MVP) ✅
 
-Già presente: lo spike Android di M0 (`spikes/m0/android*`); in `Bindery.Runtime` e nell'Engine ci sono solo segnaposto (`AndroidTransport`, `KotlinGenerator`).
-
-- [ ] La suite di M1–M3 passa su Android: API 28 e versione corrente, un dispositivo arm64, Debug e Release con trimming e R8
-- [ ] AAR locale e artefatto Maven con dipendenze transitive AndroidX, senza classi duplicate
-- [ ] Ritorno da un'attività esterna e richiesta di un permesso tramite il contesto, senza codice nell'app; nell'app MAUI Bindery.Maui inoltra i nuovi intent
-- [ ] Un solo pacchetto prodotto su macOS, consumato da un'app separata su entrambe le piattaforme
-- [ ] Verifica manuale: breakpoint in Swift e in Kotlin durante il debug dell'app .NET
-- [ ] Gli otto punti della Definition of Success dimostrati da un esempio con un SDK reale
+- [~] La suite di M1–M3 passa su Android: API 37 Debug e Release (trim full + R8), API 28 Release, API 33 per MAUI e consumer; su emulatori arm64, il telefono fisico è da provare a mano
+- [x] AAR locale, JAR locale e artefatto Maven (Markwon) con dipendenza transitiva AndroidX mappata su NuGet, senza classi duplicate (R8 passa)
+- [x] Ritorno da un'attività esterna e richiesta di un permesso tramite il contesto, senza codice nell'app; nell'app MAUI Bindery.Maui inoltra i nuovi intent
+- [x] Un solo pacchetto prodotto su macOS, consumato da un'app separata su entrambe le piattaforme (emulatore Android e simulatore iOS)
+- [ ] Verifica manuale: breakpoint in Swift e in Kotlin durante il debug dell'app .NET (vedi "Verifiche manuali in sospeso")
+- [ ] Gli otto punti della Definition of Success dimostrati da un esempio con un SDK reale: l'esempio c'è, manca l'elenco dei punti (vedi "Decisioni aperte")
 
 ## M5 — Consolidamento
 
@@ -91,3 +90,5 @@ Già presente: lo spike Android di M0 (`spikes/m0/android*`); in `Bindery.Runtim
 
 - [ ] Esecuzione su un iPhone fisico: Release CoreCLR e NativeAOT (M0, M1), e l'app consumer dei pacchetti (M3)
 - [ ] BND3001 / BND3002 su una macchina Linux reale (M1, M3)
+- [ ] Breakpoint in Swift (Xcode, attach al processo) e in Kotlin (Android Studio, attach al processo) durante il debug dell'app .NET (M4, assunzione 7)
+- [ ] Self-test su un telefono Android fisico arm64, Debug e Release (M4)

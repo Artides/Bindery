@@ -1,23 +1,34 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
     A separate app that uses the Greeter integration package exactly as a customer would: one
-    PackageReference, no Bindery CLI, no Bindery.Sdk, no Xcode project of its own (M3).
+    PackageReference, no Bindery CLI, no Bindery.Sdk, no Xcode or Gradle project of its own (M3, M4).
   -->
   <PropertyGroup>
-    <TargetFramework>net11.0-ios</TargetFramework>
+    <TargetFrameworks>net11.0-ios;net11.0-android</TargetFrameworks>
     <OutputType>Exe</OutputType>
-    <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
+    <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">15.0</SupportedOSPlatformVersion>
+    <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">28</SupportedOSPlatformVersion>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
     <ApplicationId>dev.bindery.samples.greeter.consumer</ApplicationId>
     <RootNamespace>Contoso.Greeter.App</RootNamespace>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <TrimMode Condition="'$(Configuration)' == 'Release'">full</TrimMode>
+    <AndroidLinkTool Condition="'$(Configuration)' == 'Release'">r8</AndroidLinkTool>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Contoso.Greeter" Version="0.1.0-dev" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
-    <!-- Same app code and self-tests as the source-built sample. -->
+    <!-- Same app code and self-tests as the source-built samples. -->
     <Compile Include="../../Greeter/Shared/*.cs" LinkBase="Shared" />
+  </ItemGroup>
+  <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">
+    <Compile Include="../../Greeter/Shared/iOS/*.cs" LinkBase="Shared" />
     <Compile Include="../../Greeter/Contoso.Greeter.App/AppDelegate.cs;../../Greeter/Contoso.Greeter.App/Main.cs" />
     <InterfaceDefinition Include="../../Greeter/Contoso.Greeter.App/LaunchScreen.storyboard" Link="LaunchScreen.storyboard" />
+  </ItemGroup>
+  <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+    <Compile Include="../../Greeter/Shared/Android/*.cs" LinkBase="Shared" />
+    <Compile Include="../../Greeter/Contoso.Greeter.AndroidApp/MainActivity.cs" />
   </ItemGroup>
 </Project>

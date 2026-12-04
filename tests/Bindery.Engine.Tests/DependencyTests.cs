@@ -104,10 +104,6 @@ public sealed class DependencyTests : IDisposable
     }
 
     [Fact]
-    public void AddAndroidIsNotAvailableYet() =>
-        Assert.NotEqual(0, AddCommand.Run(CliOptions.Parse(["android", "--project", Project()])));
-
-    [Fact]
     public void DryRunWritesNothing()
     {
         string project = Project();

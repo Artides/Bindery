@@ -136,6 +136,15 @@ final class GreeterService: GreeterServiceProtocol, BinderyLifecycleObserver, @u
         return controller.title ?? ""
     }
 
+    // Android only: activity results and runtime permissions have no iOS counterpart (§4.5).
+    func activityResult(value: String) async throws -> String {
+        throw BinderyError.notImplemented
+    }
+
+    func requestPermissions(permissions: [String]) async throws -> [String: Bool] {
+        throw BinderyError.notImplemented
+    }
+
     // MARK: Lifecycle
 
     func openURL(_ url: URL) -> Bool {
@@ -164,5 +173,9 @@ final class GreeterService: GreeterServiceProtocol, BinderyLifecycleObserver, @u
 
     func vendorVersions() async throws -> VendorVersions {
         VendorVersions(analytics: Analytics.version, crypto: Crypto.version)
+    }
+
+    func renderMarkdown(markdown: String) async throws -> String {
+        String(try AttributedString(markdown: markdown).characters)
     }
 }

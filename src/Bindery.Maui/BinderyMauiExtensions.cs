@@ -40,6 +40,13 @@ public static class BinderyMauiExtensions
             // Delivery is asynchronous, so the handler cannot report "handled" here: MAUI gets false.
             .SceneOpenUrl((scene, contexts) => { BinderyLifecycle.OpenUrlContexts(contexts); return false; }));
         // MAUI 11 exposes no push events: push stays one line per hook in the app delegate.
+#elif ANDROID
+        events.AddAndroid(android => android
+            // Cold launch: the intent that started the activity. A recreated activity (rotation, process restore)
+            // has saved state and the same intent, already delivered.
+            .OnCreate((activity, savedInstanceState) => { if (savedInstanceState is null) BinderyLifecycle.NewIntent(activity.Intent); })
+            // A running singleTop/singleTask activity receives the URL here.
+            .OnNewIntent((activity, intent) => BinderyLifecycle.NewIntent(intent)));
 #endif
     }
 

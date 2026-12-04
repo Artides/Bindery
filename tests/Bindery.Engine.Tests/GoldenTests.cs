@@ -41,19 +41,32 @@ public class GoldenTests
     [
         "csharp-ios/Bindery.Codec.g.cs", "csharp-ios/Bindery.Services.g.cs", "csharp-ios/Bindery.Registration.g.cs",
         "csharp-none/Bindery.Services.g.cs",
+        "csharp-android/Bindery.Codec.g.cs", "csharp-android/Bindery.Services.g.cs", "csharp-android/Bindery.Registration.g.cs",
         "swift/BinderyModels.swift", "swift/BinderyServices.swift", "swift/BinderyRegistration.swift", "swift/Handlers/GoldenService.swift",
         "xcode/ContosoGolden.xcodeproj/project.pbxproj", "xcode/Bindery.xcconfig",
+        "kotlin/BinderyModels.kt", "kotlin/BinderyServices.kt", "kotlin/BinderyRegistration.kt", "kotlin/handlers/GoldenService.kt",
+        "gradle/settings.gradle.kts", "gradle/build.gradle.kts", "gradle/gradle.properties", "gradle/gradle/wrapper/gradle-wrapper.properties",
+        "gradle/bridge/build.gradle.kts", "gradle/bridge/bindery-rules.pro",
     ];
+
+    private static readonly AndroidProjectOptions AndroidOptions = new(
+        28, ["com.example:sdk:1.2.3", "files(\"../libs/vendor.aar\")"], [("vendor", "https://maven.example.com/releases", true)]);
 
     private static IReadOnlyDictionary<string, string> Generate(string group) => group switch
     {
         "csharp-ios" => new CSharpGenerator(Module, TargetPlatform.Ios).Generate(),
         "csharp-none" => new CSharpGenerator(Module, TargetPlatform.None).Generate(),
+        "csharp-android" => new CSharpGenerator(Module, TargetPlatform.Android).Generate(),
         "swift" => new Dictionary<string, string>(new SwiftGenerator(Module).Generate())
         {
             ["Handlers/GoldenService.swift"] = SwiftGenerator.ScaffoldHandler(Module.NativeServices.Single()),
         },
         "xcode" => new XcodeProjectGenerator(Module, new AppleProjectOptions("15.0", [], [], true)).Generate(),
+        "kotlin" => new Dictionary<string, string>(new KotlinGenerator(Module).Generate())
+        {
+            ["handlers/GoldenService.kt"] = KotlinGenerator.ScaffoldHandler(Module, Module.NativeServices.Single()),
+        },
+        "gradle" => new GradleProjectGenerator(Module, AndroidOptions).Generate(),
         _ => throw new ArgumentException(group),
     };
 
@@ -92,7 +105,7 @@ public class GoldenTests
     [Fact]
     public void GenerationIsDeterministic()
     {
-        foreach (var group in new[] { "csharp-ios", "swift", "xcode" })
+        foreach (var group in new[] { "csharp-ios", "csharp-android", "swift", "xcode", "kotlin", "gradle" })
             Assert.Equal(Generate(group), Generate(group));
     }
 }
