@@ -4,8 +4,10 @@
     applied by AddBindery() when the app registers its Bindery packages. Opt out with
     <BinderyMauiAutoRegister>false</BinderyMauiAutoRegister> and call builder.UseBindery() instead.
     The file is generated in both cases (empty when opted out): a content change recompiles, a removed item would not.
+    .NET for Android builds an app with OutputType Library and AndroidApplication true.
   -->
-  <Target Name="BinderyMauiBootstrap" BeforeTargets="CoreCompile" Condition="'$(OutputType)' == 'Exe' And '$(Language)' == 'C#'">
+  <Target Name="BinderyMauiBootstrap" BeforeTargets="CoreCompile"
+          Condition="('$(OutputType)' == 'Exe' Or '$(AndroidApplication)' == 'true') And '$(Language)' == 'C#'">
     <PropertyGroup>
       <_BinderyMauiBootstrapFile>$(IntermediateOutputPath)Bindery.Maui.Bootstrap.g.cs</_BinderyMauiBootstrapFile>
       <_BinderyMauiBootstrapCode>// &lt;auto-generated&gt;Bindery.Maui: automatic registration disabled (BinderyMauiAutoRegister=false).&lt;/auto-generated&gt;</_BinderyMauiBootstrapCode>

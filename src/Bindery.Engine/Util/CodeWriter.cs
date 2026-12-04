@@ -53,6 +53,16 @@ public sealed class OutputWriter
         File.WriteAllText(path, content, new UTF8Encoding(false));
     }
 
+    /// <summary>Binary counterpart of <see cref="Write"/>.</summary>
+    public void WriteBytes(string path, byte[] content)
+    {
+        if (File.Exists(path) && File.ReadAllBytes(path).AsSpan().SequenceEqual(content)) { Unchanged.Add(path); return; }
+        Written.Add(path);
+        if (DryRun) return;
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllBytes(path, content);
+    }
+
     /// <summary>Creates a user file only if it does not exist. User files are never modified (§6.1).</summary>
     public bool CreateIfMissing(string path, string content)
     {

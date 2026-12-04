@@ -56,6 +56,12 @@ public interface IGreeterService
     [MainThread]
     Task<string> PresentAndDismissAsync(string title);
 
+    /// <summary>Android: starts an activity of the module for a result through the context; it returns "echo:" + value.</summary>
+    Task<string> ActivityResultAsync(string value);
+
+    /// <summary>Android: requests runtime permissions through the context.</summary>
+    Task<Dictionary<string, bool>> RequestPermissionsAsync(List<string> permissions);
+
     // ---- lifecycle
 
     /// <summary>The last URL delivered to the handler through BinderyLifecycle.</summary>
@@ -73,6 +79,9 @@ public interface IGreeterService
     Task<double> HypotenuseAsync(double a, double b);
 
     Task<VendorVersions> VendorVersionsAsync();
+
+    /// <summary>Markdown rendered to plain text: Markwon on Android (a Maven artifact with AndroidX dependencies), Foundation on iOS.</summary>
+    Task<string> RenderMarkdownAsync(string markdown);
 }
 
 public sealed record VendorVersions(string Analytics, string Crypto);

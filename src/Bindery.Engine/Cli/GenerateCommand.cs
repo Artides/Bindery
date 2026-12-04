@@ -21,6 +21,8 @@ public sealed class GenerateOptions
     public List<string> Defines { get; } = [];
     public bool Nullable { get; set; } = true;
     public string? RuntimeResources { get; set; }
+    /// <summary>The bindery-core AAR of the referenced Bindery.Runtime (Android target).</summary>
+    public string? AndroidCore { get; set; }
     public bool DryRun { get; set; }
     public bool Verbose { get; set; }
 
@@ -51,6 +53,7 @@ public sealed class GenerateOptions
                 case "--define": o.Defines.AddRange(Next(a).Split([';', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)); break;
                 case "--nullable": o.Nullable = !string.Equals(Next(a), "disable", StringComparison.OrdinalIgnoreCase); break;
                 case "--runtime-resources": o.RuntimeResources = Next(a) is { Length: > 0 } rr ? Path.GetFullPath(rr) : null; break;
+                case "--android-core": o.AndroidCore = Next(a) is { Length: > 0 } ac ? Path.GetFullPath(ac) : null; break;
                 case "--dry-run": o.DryRun = true; break;
                 case "--verbose": o.Verbose = true; break;
                 default: throw new ArgumentException($"unknown option '{a}'");
@@ -90,6 +93,7 @@ public static class GenerateCommand
                 output.Prune(o.CSharpOut, files.Keys.Select(k => Path.Combine(o.CSharpOut, k)), "*.g.cs");
             }
             if (o.Platform == TargetPlatform.Ios) GenerateApple(o, config, module, diagnostics, output);
+            if (o.Platform == TargetPlatform.Android) GenerateAndroid(o, config, module, diagnostics, output);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
@@ -160,6 +164,78 @@ public static class GenerateCommand
             return;
         }
         if (!o.DryRun) ExpandCore(o.RuntimeResources, Path.Combine(apple, ".bindery"));
+    }
+
+    private static void GenerateAndroid(GenerateOptions o, BinderyConfig config, ModuleModel module, DiagnosticBag diagnostics, OutputWriter output)
+    {
+        string android = o.AndroidDir;
+        string bridge = Path.Combine(android, GradleProjectGenerator.ModuleDirectory);
+        string main = Path.Combine(bridge, "src", "main");
+        string generated = Path.Combine(main, "kotlin", "generated");
+
+        var kotlin = new KotlinGenerator(module).Generate();
+        foreach (var (name, content) in kotlin) output.Write(Path.Combine(generated, name), content);
+        output.Prune(generated, kotlin.Keys.Select(k => Path.Combine(generated, k)), "*.kt");
+
+        // User files: created once, never touched again.
+        foreach (var s in module.NativeServices)
+        {
+            string handler = Path.Combine(main, "kotlin", "handlers", KotlinGenerator.HandlerName(s) + ".kt");
+            if (output.CreateIfMissing(handler, KotlinGenerator.ScaffoldHandler(module, s)))
+                diagnostics.Add(new Diagnostic(Codes.HandlerScaffolded, Severity.Info, $"created handler stub {Path.GetRelativePath(o.ProjectDir, handler)} for {s.InterfaceName}"));
+        }
+        output.CreateIfMissing(Path.Combine(main, "AndroidManifest.xml"), GradleProjectGenerator.Manifest());
+        output.CreateIfMissing(Path.Combine(main, "consumer-rules.pro"), GradleProjectGenerator.ConsumerRules());
+
+        // Handlers compile against the SDKs; the app gets them from NuGet or from this package (§6.4).
+        var compileOnly = config.Android.Dependencies.Select(d => d.Coordinate)
+            .Concat(config.Android.Libraries.Select(l => $"files(\"../{l.Path}\")")).ToList();
+        var project = new GradleProjectGenerator(module, new AndroidProjectOptions(config.Android.MinSdk, compileOnly,
+            config.Android.Repositories.Select(r => (r.Name, r.Url, r.Authenticated)).ToList()));
+        foreach (var (name, content) in project.Generate()) output.Write(Path.Combine(android, name), content);
+        output.WriteBytes(Path.Combine(android, "gradle", "wrapper", "gradle-wrapper.jar"), Resource("gradle/gradle-wrapper.jar"));
+        string gradlew = Path.Combine(android, "gradlew");
+        output.WriteBytes(gradlew, Resource("gradle/gradlew"));
+        if (!o.DryRun && !OperatingSystem.IsWindows())
+            File.SetUnixFileMode(gradlew, File.GetUnixFileMode(gradlew) | UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute);
+
+        // The core classes come from the Bindery.Runtime AAR: the module compiles against them (compileOnly).
+        if (o.AndroidCore is null)
+        {
+            diagnostics.Add(new Diagnostic(Codes.RuntimeNotFound, Severity.Error,
+                "bindery-core.aar was not found: Bindery.Runtime must be referenced for the Android target."));
+            return;
+        }
+        if (!o.DryRun) ExpandAndroidCore(o.AndroidCore, Path.Combine(android, ".bindery"));
+    }
+
+    internal static byte[] Resource(string name)
+    {
+        using var stream = typeof(GenerateCommand).Assembly.GetManifestResourceStream(name)
+            ?? throw new InvalidDataException($"missing embedded resource {name}");
+        using var memory = new MemoryStream();
+        stream.CopyTo(memory);
+        return memory.ToArray();
+    }
+
+    /// <summary>Extracts classes.jar of the bindery-core AAR when it changed.</summary>
+    internal static void ExpandAndroidCore(string aar, string destination)
+    {
+        string target = Path.Combine(destination, Path.GetFileName(GradleProjectGenerator.CoreJar));
+        string stamp = Path.Combine(destination, "core.stamp");
+        var info = new FileInfo(aar);
+        if (!info.Exists) throw new InvalidDataException($"bindery-core AAR not found at {aar}");
+        string key = $"{aar}|{info.Length}|{info.LastWriteTimeUtc.Ticks}";
+        if (File.Exists(target) && File.Exists(stamp) && File.ReadAllText(stamp) == key) return;
+
+        Directory.CreateDirectory(destination);
+        using (var zip = ZipFile.OpenRead(aar))
+        {
+            var classes = zip.GetEntry("classes.jar") ?? throw new InvalidDataException($"{aar} has no classes.jar");
+            classes.ExtractToFile(target, overwrite: true);
+        }
+        File.WriteAllText(Path.Combine(destination, ".gitignore"), "*\n");
+        File.WriteAllText(stamp, key);
     }
 
     /// <summary>Copies BinderyCore.xcframework out of the Runtime's .resources sidecar when it changed.</summary>

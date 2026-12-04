@@ -24,6 +24,8 @@ public static class BinderyErrorCodes
     public const string Codec = "BND9004";
     public const string AbiMismatch = "BND9005";
     public const string BridgeInitialization = "BND9006";
+    /// <summary>Android: the process died while an external activity was in front; its result is lost (R11). Logged natively.</summary>
+    public const string ActivityResultLost = "BND9007";
 }
 
 /// <summary>

@@ -5,6 +5,9 @@
     <BinderySdkDirectory>$(MSBuildThisFileDirectory)</BinderySdkDirectory>
     <!-- The generated module registration uses LibraryImport. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- native/ is built by Xcode and Gradle: keep its .jar/.aar/.java/.pro files out of the .NET for Android
+         default items (the core jar under native/android/.bindery would otherwise reach the app twice). -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);native/**</DefaultItemExcludes>
   </PropertyGroup>
   <ItemGroup>
     <!-- Native sources are not C#: keep them out of the default globs, but visible in the IDE. -->

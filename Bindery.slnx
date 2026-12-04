@@ -17,6 +17,7 @@
   <Folder Name="/samples/Greeter/">
     <Project Path="samples/Greeter/Contoso.Greeter/Contoso.Greeter.csproj" />
     <Project Path="samples/Greeter/Contoso.Greeter.App/Contoso.Greeter.App.csproj" />
+    <Project Path="samples/Greeter/Contoso.Greeter.AndroidApp/Contoso.Greeter.AndroidApp.csproj" />
     <Project Path="samples/Greeter/Contoso.Greeter.MauiApp/Contoso.Greeter.MauiApp.csproj" />
   </Folder>
   <!-- samples/PackageConsumer is not in the solution: it restores the packages made by its pack.sh. -->
@@ -27,5 +28,6 @@
     <File Path="docs/m1-esito.md" />
     <File Path="docs/m2-esito.md" />
     <File Path="docs/m3-esito.md" />
+    <File Path="docs/m4-esito.md" />
   </Folder>
 </Solution>

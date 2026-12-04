@@ -38,7 +38,9 @@ public sealed class ContractAnalyzer
     {
         var parse = new CSharpParseOptions(LanguageVersion.Preview, preprocessorSymbols: input.Defines);
         var trees = new List<SyntaxTree>();
-        foreach (var file in input.SourceFiles)
+        // Compile items that later build steps generate (e.g. the Android resource designer) may not exist yet:
+        // they never contain contracts.
+        foreach (var file in input.SourceFiles.Where(File.Exists))
             trees.Add(CSharpSyntaxTree.ParseText(File.ReadAllText(file), parse, path: file));
         if (input.InMemorySources is not null)
             foreach (var (path, text) in input.InMemorySources)

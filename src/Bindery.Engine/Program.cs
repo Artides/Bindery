@@ -84,6 +84,8 @@ public static class Program
           add        Add a native dependency:
                        add ios --xcframework <path> [--no-redistribute]
                        add ios --spm <url> --version <v> --product <name>
+                       add android --maven <group:artifact:version> [--repository <name>]
+                       add android --aar <path> | --jar <path> [--no-redistribute]
           doctor     Check SDKs, workloads, Xcode and JDK
           version    Print the version
 

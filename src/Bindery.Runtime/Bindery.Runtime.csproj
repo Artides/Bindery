@@ -36,5 +36,15 @@
           Inputs="@(BinderyCoreSources);$(BinderyCoreDir)build.sh" Outputs="$(BinderyCoreXcframework)/Info.plist">
     <Exec Command="&quot;$(BinderyCoreDir)build.sh&quot; $(Configuration) &quot;$(BinderyArtifacts)native/apple/$(Configuration)&quot;" />
   </Target>
+
+  <!--
+    The Kotlin core, built by Gradle through the workload's AndroidGradleProject item. Its AAR travels in the
+    package (lib/net11.0-android/) and reaches every app. Kotlin stdlib and coroutines come from NuGet (D16).
+  -->
+  <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+    <AndroidGradleProject Include="$(BinderyRepoRoot)native/android/BinderyCore/build.gradle.kts" ModuleName="bindery-core"
+                          Configuration="$(Configuration)" Bind="false" Pack="true" />
+    <PackageReference Include="Xamarin.KotlinX.Coroutines.Android" Version="1.10.2.3" />
+  </ItemGroup>
   <Import Project="$(BinderyRepoRoot)src/Bindery.Sdk/build/Bindery.NativeResources.targets" />
 </Project>

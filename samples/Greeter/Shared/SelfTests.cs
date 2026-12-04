@@ -31,7 +31,8 @@ public static class SelfTests
             {
                 var ex = await Throws<NativeServiceException>(() => greeter.FailAsync("quota", "Quota exceeded"));
                 Expect(ex.Code == "quota" && ex.Message == "Quota exceeded", $"{ex.Code}: {ex.Message}");
-                Expect(ex.Details.TryGetValue("source", out var s) && s == "swift", "details");
+                string side = OperatingSystem.IsAndroid() ? "kotlin" : "swift";
+                Expect(ex.Details.TryGetValue("source", out var s) && s == side, "details");
                 var overflow = await Throws<NativeServiceException>(() => greeter.AddAsync(int.MaxValue, 1));
                 Expect(overflow.Code == "overflow", overflow.Code);
             }),
@@ -129,6 +130,27 @@ public static class SelfTests
                 Expect(await greeter.ChecksumAsync("hello"u8.ToArray()) == 0x4F9F2CAB, "checksum");
             }),
             ("swift-package", async () => Expect(await greeter.HypotenuseAsync(3, 4) == 5, "hypot(3, 4)")),
+            ("markdown-sdk", async () =>
+            {
+                string text = await greeter.RenderMarkdownAsync("**Bindery** joins _two_ worlds");
+                Expect(text.Trim() == "Bindery joins two worlds", $"'{text}'");
+            }),
+            ("activity-result", async () =>
+            {
+                if (!OperatingSystem.IsAndroid()) { await Throws<NativeMethodNotImplementedException>(() => greeter.ActivityResultAsync("x")); return; }
+                Expect(await greeter.ActivityResultAsync("ada") == "echo:ada", "value returned by the activity");
+                var parallel = await Task.WhenAll(greeter.ActivityResultAsync("1"), greeter.ActivityResultAsync("2"));
+                Expect(parallel.SequenceEqual(["echo:1", "echo:2"]), string.Join(",", parallel));
+            }),
+            ("permissions", async () =>
+            {
+                if (!OperatingSystem.IsAndroid()) return;
+                // INTERNET is a normal permission, granted at install; READ_CONTACTS is not declared by the app, so the
+                // system denies it at once, without a dialog, through the core's transparent activity.
+                var result = await greeter.RequestPermissionsAsync(["android.permission.INTERNET", "android.permission.READ_CONTACTS"]);
+                Expect(result.GetValueOrDefault("android.permission.INTERNET") && !result.GetValueOrDefault("android.permission.READ_CONTACTS", true),
+                    string.Join(",", result.Select(p => $"{p.Key}={p.Value}")));
+            }),
             ("open-url", async () =>
             {
                 Expect(await BinderyLifecycle.OpenUrlAsync(new Uri(SelfTestUrl)), "the handler did not handle the URL");
