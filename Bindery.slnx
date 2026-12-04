@@ -20,6 +20,10 @@
     <Project Path="samples/Greeter/Contoso.Greeter.AndroidApp/Contoso.Greeter.AndroidApp.csproj" />
     <Project Path="samples/Greeter/Contoso.Greeter.MauiApp/Contoso.Greeter.MauiApp.csproj" />
   </Folder>
+  <Folder Name="/samples/Battery/">
+    <Project Path="samples/Battery/Acme.Device/Acme.Device.csproj" />
+    <Project Path="samples/Battery/Acme.Device.MauiApp/Acme.Device.MauiApp.csproj" />
+  </Folder>
   <!-- samples/PackageConsumer is not in the solution: it restores the packages made by its pack.sh. -->
   <Folder Name="/docs/">
     <File Path="docs/piano.md" />

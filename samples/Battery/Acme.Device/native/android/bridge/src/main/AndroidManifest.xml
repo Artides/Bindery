@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Permissions and components of the module, merged into the app's manifest. This file is yours. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+</manifest>

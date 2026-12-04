@@ -1,0 +1,10 @@
+# Bindery: rewritten at every build, or extracted from packages
+apple/Generated/
+apple/.bindery/
+android/**/generated/
+android/.bindery/
+# Native build outputs and per-user IDE state
+**/build/
+**/.gradle/
+**/xcuserdata/
+*.xcuserstate
