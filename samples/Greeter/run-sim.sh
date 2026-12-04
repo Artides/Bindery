@@ -28,6 +28,11 @@ d=json.load(sys.stdin)["devices"]
 print(next(x["udid"] for k,v in sorted(d.items(), reverse=True) if "iOS" in k for x in v if x["name"].startswith("iPhone") and "Duo" not in x["name"]))')}
 xcrun simctl boot "$DEV" 2>/dev/null || true
 xcrun simctl bootstatus "$DEV" -b >/dev/null
+# All three samples register the greeter:// scheme and iOS delivers it to any one of them: remove the
+# other two, or the system-url test may launch another sample instead of this one.
+for other in dev.bindery.samples.greeter dev.bindery.samples.greeter.maui dev.bindery.samples.greeter.consumer; do
+  [ "$other" = "$BUNDLE_ID" ] || xcrun simctl uninstall "$DEV" "$other" 2>/dev/null || true
+done
 xcrun simctl install "$DEV" "$APP"
 
 LOG=$(mktemp)
