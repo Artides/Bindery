@@ -222,7 +222,7 @@ public static class SelfTests
 
     /// <summary>
     /// Opens a <c>greeter://</c> URL through the system (<paramref name="openUrl"/>) and waits until the handler
-    /// receives it: the URL goes through the host's real hook, the scene delegate line or Bindery.Maui.
+    /// receives it: the URL goes through the host's real hook, the scene delegate line or a MAUI lifecycle callback.
     /// </summary>
     public static async Task<bool> SystemUrlAsync(IGreeterService greeter, Func<string, Task> openUrl)
     {

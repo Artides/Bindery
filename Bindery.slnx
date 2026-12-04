@@ -1,7 +1,6 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Bindery.Engine/Bindery.Engine.csproj" />
-    <Project Path="src/Bindery.Maui/Bindery.Maui.csproj" />
     <Project Path="src/Bindery.Runtime/Bindery.Runtime.csproj" />
   </Folder>
   <Folder Name="/src/Bindery.Sdk/">

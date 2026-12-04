@@ -20,7 +20,7 @@ Legenda: `[x]` completato e verificato · `[~]` completato con una riserva (vedi
 ## Decisioni aperte
 
 - [x] **Contropressione degli eventi** (da M2): decisa il 3 dicembre 2026, **resta lo scarto** di §4.3. Nessun cambio di protocollo; chi ha produttori a raffica alza `EventBufferCapacity`, e il primo scarto di ogni flusso produce un avviso su `ILogger`. Il criterio M2 resta `[~]` per scelta. Vedi [m2-esito.md](m2-esito.md#punti-da-decidere).
-- [x] **Push in MAUI** (da M2): decisa il 3 dicembre 2026, si accetta. Su iOS le push restano una riga per hook nel `MauiUIApplicationDelegate` anche con Bindery.Maui; va scritto nella guida (M5).
+- [x] **Push in MAUI** (da M2): decisa il 3 dicembre 2026, si accetta. Su iOS le push restano una riga per hook nel `MauiUIApplicationDelegate`; va scritto nella guida (M5).
 - [ ] **Definition of Success** (da M4): gli otto punti stanno nel prompt originale, che non è nel repository. Va riportato l'elenco (in `design.md` o qui) per spuntarli contro l'esempio Greeter, che usa già SDK reali (Markwon da Maven, swift-numerics da SPM).
 
 ## M0 — Spike interop ✅
@@ -52,7 +52,7 @@ Legenda: `[x]` completato e verificato · `[~]` completato con una riserva (vedi
 - [x] 100 richieste concorrenti, ciascuna con la propria risposta
 - [x] Servizio inverso chiamato da Swift durante una richiesta, con risultato o errore tipizzato
 - [x] View controller presentato tramite il contesto, da app MAUI e da app .NET for iOS
-- [x] Hook di apertura URL consegnato; nell'app MAUI lo collega Bindery.Maui senza codice nell'app
+- [x] Hook di apertura URL consegnato; nell'app MAUI lo registra `UseBinderyLifecycle()` in `MauiProgram`
 - [x] `[MainThread]` eseguito sul main thread
 - [x] Chiudere il contenitore DI con richieste pendenti produce `ObjectDisposedException`
 - [x] 100.000 messaggi senza crescita della memoria oltre la soglia
@@ -73,7 +73,7 @@ Legenda: `[x]` completato e verificato · `[~]` completato con una riserva (vedi
 
 - [~] La suite di M1–M3 passa su Android: API 37 Debug e Release (trim full + R8), API 28 Release, API 33 per MAUI e consumer; su emulatori arm64, il telefono fisico è da provare a mano
 - [x] AAR locale, JAR locale e artefatto Maven (Markwon) con dipendenza transitiva AndroidX mappata su NuGet, senza classi duplicate (R8 passa)
-- [x] Ritorno da un'attività esterna e richiesta di un permesso tramite il contesto, senza codice nell'app; nell'app MAUI Bindery.Maui inoltra i nuovi intent
+- [x] Ritorno da un'attività esterna e richiesta di un permesso tramite il contesto, senza codice nell'app; nell'app MAUI `UseBinderyLifecycle()` inoltra i nuovi intent
 - [x] Un solo pacchetto prodotto su macOS, consumato da un'app separata su entrambe le piattaforme (emulatore Android e simulatore iOS)
 - [ ] Verifica manuale: breakpoint in Swift e in Kotlin durante il debug dell'app .NET (vedi "Verifiche manuali in sospeso")
 - [ ] Gli otto punti della Definition of Success dimostrati da un esempio con un SDK reale: l'esempio c'è, manca l'elenco dei punti (vedi "Decisioni aperte")
