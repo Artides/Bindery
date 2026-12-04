@@ -20,7 +20,6 @@ public static class BinderyServiceCollectionExtensions
             sp.GetServices<ManagedServiceDispatcher>(),
             sp.GetRequiredService<IOptions<BinderyOptions>>().Value,
             sp.GetService<ILoggerFactory>()?.CreateLogger("Bindery")));
-        BinderyHostIntegration.Apply(services); // integrations are idempotent
         return services;
     }
 

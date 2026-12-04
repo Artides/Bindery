@@ -70,7 +70,7 @@ Le righe marcate **\[DV\]** chiudono un punto "Da valutare" del prompt; le alter
 | D18 | Un SDK nativo condiviso viaggia in un pacchetto NuGet "carrier" dedicato. | Ogni integrazione incorpora la propria copia. | Due copie dello stesso SDK rompono il dexing su Android e duplicano le classi Objective-C su iOS (§6). |
 | D19 | Il Runtime è un solo pacchetto: attributi, eccezioni, messaggistica e provider. Nessuna API pubblica di canale o di codec. | Pacchetto Abstractions separato; interfacce pubbliche di messenger e codec. | I canali li usa solo il codice generato, e ogni API pubblica va versionata. Il punto di estensione per un codec futuro sono i generatori (§5.1). |
 | D20 | Nessun timeout nel framework: chi vuole un limite annulla il `CancellationToken`. | Attributo `[NativeTimeout]` e timeout globale. | Duplicano la cancellazione, che ogni metodo ha già. |
-| D21 | Quattro progetti .NET: Runtime, Engine, Sdk, Maui. L'Engine è anche la CLI. | Un progetto per responsabilità (quattordici). | Le responsabilità restano come cartelle; un confine tra assembly serve solo dove cambia il target o la distribuzione (§4.1). |
+| D21 | Tre progetti .NET: Runtime, Engine, Sdk, Maui. L'Engine è anche la CLI. | Un progetto per responsabilità (quattordici). | Le responsabilità restano come cartelle; un confine tra assembly serve solo dove cambia il target o la distribuzione (§4.1). |
 
 ## 2. Analisi dell'esistente e posizionamento
 
@@ -219,14 +219,13 @@ I due riquadri evidenziati sono l'unico codice di interop: appartengono al frame
 
 ### 4.1 Progetti della solution
 
-Quattro progetti .NET e due nativi. Le responsabilità interne dell'Engine sono cartelle, non assembly: un confine tra assembly esiste solo dove cambia il target o il modo di distribuzione.
+Tre progetti .NET e due nativi. Le responsabilità interne dell'Engine sono cartelle, non assembly: un confine tra assembly esiste solo dove cambia il target o il modo di distribuzione.
 
 | Progetto | Responsabilità | Dipende da |
 | --- | --- | --- |
 | `Bindery.Runtime` | Attributi dei contratti ed eccezioni pubbliche. Messaggistica interna: invio e ricezione delle buste, correlazione, cancellazione, flussi di eventi. Estensioni DI. Provider Apple e Android per target. Trasporta `BinderyCore.xcframework` e `bindery-core.aar`. | Astrazioni di DI e logging di Microsoft.Extensions |
 | `Bindery.Engine` | Eseguibile unico per build e CLI. Cartelle: analisi dei contratti con Roslyn e diagnostiche BND1xxx; IR, serializzabile per il confronto di `sync`; generatori C#, Swift e Kotlin; scaffolding non distruttivo; sync; dipendenze native; comandi della CLI. | Roslyn |
 | `Bindery.Sdk` | Solo packaging: file `.props` e `.targets` che lanciano l'Engine con il task `Exec`, più i binari dell'Engine. Nessun task MSBuild compilato. | — |
-| `Bindery.Maui` (opzionale) | Collega gli hook di lifecycle agli eventi di MAUI. | Runtime, MAUI |
 | `native/apple/BinderyCore`, `native/android/bindery-core` | Bridge generico Swift e Kotlin. | — |
 
 Il vincolo del prompt è rispettato: `Bindery.Runtime` non dipende da Roslyn, Gradle, Xcode né dagli strumenti di generazione. Build e CLI eseguono lo stesso Engine, quindi analisi e generazione esistono una volta sola e non possono divergere. L'Engine gira fuori dal processo MSBuild per non entrare in conflitto con la versione di Roslyn del compilatore.
@@ -240,7 +239,6 @@ Il vincolo del prompt è rispettato: `Bindery.Runtime` non dipende da Roslyn, Gr
 | `Bindery.Runtime` | Attributi, eccezioni, runtime managed e bridge nativi compilati. | Ogni pacchetto di integrazione, come unica dipendenza. |
 | `Bindery.Sdk` | Engine e target MSBuild. Dipendenza di sviluppo (`PrivateAssets=all`). | Solo il progetto di integrazione. |
 | `dotnet-bindery` | Lo stesso Engine, impacchettato come Global Tool e Local Tool. | Chi sviluppa l'integrazione. |
-| `Bindery.Maui` | Adattatore opzionale. | L'app ospite MAUI, se vuole zero codice di collegamento. |
 
 Il consumatore di un pacchetto di integrazione riceve solo `Bindery.Runtime`: né la CLI né gli strumenti di design-time arrivano nella sua app.
 
@@ -277,7 +275,7 @@ Il consumatore di un pacchetto di integrazione riceve solo `Bindery.Runtime`: n�
 | Apertura URL | Inoltro dal delegate della scena. | Inoltro da `OnNewIntent`. | Una riga per hook. |
 | Notifiche push | Inoltro di token e payload dall'app delegate. | Di norma gestite dal servizio dell'SDK dichiarato nel manifest. | Una riga per hook su iOS. |
 
-Gli handler ricevono un `BinderyContext` e possono implementare un protocollo opzionale di lifecycle. Con `Bindery.Maui` anche gli inoltri di URL e push spariscono, perché l'adattatore usa gli eventi di lifecycle di MAUI. È stato scartato lo swizzling dell'app delegate: è fragile ed è in contrasto con il lifecycle UIScene ormai obbligatorio.
+Gli handler ricevono un `BinderyContext` e possono implementare un protocollo opzionale di lifecycle. Nelle app MAUI iOS e Android, `builder.UseBinderyLifecycle()` registra gli eventi di MAUI tramite `ConfigureLifecycleEvents`. Il pacchetto `Bindery.Runtime` fornisce l'estensione come sorgente compilato dal progetto MAUI. Su iOS le notifiche push richiedono gli hook nel `MauiUIApplicationDelegate`. È stato scartato lo swizzling dell'app delegate: è fragile ed è in contrasto con il lifecycle UIScene ormai obbligatorio.
 
 ### 4.6 Debug e osservabilità
 
@@ -536,7 +534,7 @@ Contenuto: eventi, cancellazione, servizi inversi, contesto UI e lifecycle.
 - Cancellare il token fa osservare la cancellazione all'handler Swift e produce `OperationCanceledException` in C#.
 - 100 richieste concorrenti ricevono ciascuna la propria risposta.
 - Un handler Swift invoca un servizio inverso e riceve risultato o errore tipizzato, anche durante una richiesta in corso.
-- Un handler presenta un view controller nativo tramite il contesto, sia da un'app MAUI sia da un'app .NET for iOS senza MAUI. L'hook di apertura URL viene consegnato; nell'app MAUI lo collega l'adattatore Bindery.Maui, senza codice nell'app.
+- Un handler presenta un view controller nativo tramite il contesto, sia da un'app MAUI sia da un'app .NET for iOS senza MAUI. L'hook di apertura URL viene consegnato; nell'app MAUI lo registra `UseBinderyLifecycle()` in `MauiProgram`.
 - Un metodo `[MainThread]` è eseguito sul main thread.
 - Chiudere il contenitore DI con richieste pendenti produce `ObjectDisposedException`.
 - 100.000 messaggi non fanno crescere la memoria oltre una soglia fissata nel test.
@@ -561,7 +559,7 @@ Contenuto: parità funzionale con M1–M3.
 
 - La stessa suite di M1–M3 passa su Android: emulatore API 28 e versione corrente, un dispositivo arm64, Debug e Release con trimming e R8.
 - Un AAR locale e un artefatto Maven con dipendenze transitive AndroidX si importano senza errori di classi duplicate.
-- Ritorno da un'attività esterna e richiesta di un permesso funzionano tramite il contesto, senza codice nell'app ospite. Nell'app MAUI l'adattatore Bindery.Maui inoltra anche i nuovi intent.
+- Ritorno da un'attività esterna e richiesta di un permesso funzionano tramite il contesto, senza codice nell'app ospite. Nell'app MAUI `UseBinderyLifecycle()` inoltra anche i nuovi intent.
 - Un solo pacchetto prodotto su macOS è consumato da un'app separata su entrambe le piattaforme.
 - Verifica manuale: breakpoint in Swift e in Kotlin durante il debug dell'app .NET.
 - Gli otto punti della Definition of Success sono dimostrati da un esempio completo con un SDK reale.

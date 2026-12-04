@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- MAUI host of the Greeter self-tests: URLs reach Swift and Kotlin through Bindery.Maui, with no hook code here. -->
+  <!-- MAUI host of the Greeter self-tests: MauiProgram registers the forwarding of URLs to Swift and Kotlin. -->
   <PropertyGroup>
     <TargetFrameworks>net11.0-ios;net11.0-android</TargetFrameworks>
     <OutputType>Exe</OutputType>
@@ -19,11 +19,10 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
     <ProjectReference Include="../Contoso.Greeter/Contoso.Greeter.csproj" />
-    <ProjectReference Include="$(BinderyRepoRoot)src/Bindery.Maui/Bindery.Maui.csproj" />
     <Compile Include="../Shared/*.cs" LinkBase="Shared" />
     <Compile Include="../Shared/iOS/*.cs" LinkBase="Shared" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'" />
     <Compile Include="../Shared/Android/*.cs" LinkBase="Shared" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'" />
   </ItemGroup>
   <!-- From source, the buildTransitive targets of the package are imported by hand. -->
-  <Import Project="$(BinderyRepoRoot)src/Bindery.Maui/buildTransitive/Bindery.Maui.targets" />
+  <Import Project="$(BinderyRepoRoot)src/Bindery.Runtime/buildTransitive/Bindery.Runtime.targets" />
 </Project>

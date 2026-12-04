@@ -1,0 +1,21 @@
+<Project>
+  <ItemGroup Condition="'$(UseMaui)' == 'true' And '$(MSBuildProjectExtension)' == '.csproj'
+    And ($([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'
+      Or $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android')">
+    <_BinderyMauiLifecycleSource Include="$(MSBuildThisFileDirectory)BinderyMauiLifecycleExtensions.cs" />
+    <UpToDateCheckInput Include="@(_BinderyMauiLifecycleSource)" />
+  </ItemGroup>
+
+  <Target Name="BinderyPrepareMauiLifecycleSource" BeforeTargets="CoreCompile"
+          Condition="'@(_BinderyMauiLifecycleSource)' != ''">
+    <PropertyGroup>
+      <_BinderyMauiLifecycleGenerated>$(IntermediateOutputPath)BinderyMauiLifecycleExtensions.g.cs</_BinderyMauiLifecycleGenerated>
+    </PropertyGroup>
+    <Copy SourceFiles="@(_BinderyMauiLifecycleSource)" DestinationFiles="$(_BinderyMauiLifecycleGenerated)"
+          SkipUnchangedFiles="true" />
+    <ItemGroup>
+      <Compile Include="$(_BinderyMauiLifecycleGenerated)" AutoGen="true" Visible="false" />
+      <FileWrites Include="$(_BinderyMauiLifecycleGenerated)" />
+    </ItemGroup>
+  </Target>
+</Project>

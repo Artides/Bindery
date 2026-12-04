@@ -1,6 +1,6 @@
 // Bindery core — lifecycle hooks (§4.5).
 //
-// The host forwards new intents through BinderyLifecycle in .NET (one line per hook, none with Bindery.Maui).
+// The host forwards new intents through BinderyLifecycle in .NET (one line per hook, through UseBinderyLifecycle in MAUI).
 // They arrive as requests to the reserved service "bindery/lifecycle", so the fixed surface does not grow.
 
 package dev.bindery.core

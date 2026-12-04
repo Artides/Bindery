@@ -54,7 +54,7 @@ public final class BinderyContext: @unchecked Sendable {
 }
 
 /// Optional protocol for handlers that need lifecycle hooks. The host app forwards the events
-/// (one line per hook, or none with Bindery.Maui).
+/// (one line per hook, or through UseBinderyLifecycle in MAUI).
 /// `onStart` runs when the module registers; the other hooks run on the main thread.
 public protocol BinderyLifecycleObserver: AnyObject {
     func onStart()

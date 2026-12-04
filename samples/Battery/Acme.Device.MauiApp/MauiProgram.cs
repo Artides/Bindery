@@ -8,7 +8,7 @@ public static class MauiProgram
     public static Microsoft.Maui.Hosting.MauiApp CreateMauiApp()
     {
         var builder = Microsoft.Maui.Hosting.MauiApp.CreateBuilder();
-        builder.UseMauiApp<App>();
+        builder.UseMauiApp<App>().UseBinderyLifecycle();
         builder.Services.AddBindery().AddAcmeDevice();
         builder.Services.AddTransient<BatteryPage>();
         return builder.Build();

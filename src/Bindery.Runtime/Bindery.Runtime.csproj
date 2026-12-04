@@ -13,6 +13,11 @@
     <Description>Bindery runtime: contract attributes, messaging and platform bridges.</Description>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Compiled by MAUI consumers using their own version of Microsoft.Maui.Core. -->
+    <Compile Remove="buildTransitive/BinderyMauiLifecycleExtensions.cs" />
+    <None Include="buildTransitive/BinderyMauiLifecycleExtensions.cs" Pack="true" PackagePath="buildTransitive/" />
+    <None Remove="buildTransitive/Bindery.Runtime.targets" />
+    <None Include="buildTransitive/Bindery.Runtime.targets" Pack="true" PackagePath="buildTransitive/" />
     <InternalsVisibleTo Include="Bindery.Runtime.Tests" />
   </ItemGroup>
   <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) != 'ios'">

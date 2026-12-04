@@ -5,7 +5,7 @@ namespace Bindery;
 
 /// <summary>
 /// Forwards host lifecycle events to the native handlers that adopt <c>BinderyLifecycleObserver</c> (§4.5):
-/// one line per hook in the app, none with Bindery.Maui. Events forwarded before the Bindery messenger
+/// one line per hook in the app, through UseBinderyLifecycle in MAUI. Events forwarded before the Bindery messenger
 /// exists (a URL at cold launch, for example) are kept and delivered once it is created.
 /// </summary>
 public static partial class BinderyLifecycle
