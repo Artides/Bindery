@@ -1,4 +1,8 @@
 <Project>
+  <!-- Only the direct package reference imports build/Bindery.props. -->
+  <Import Project="../integration/Bindery.Integration.targets"
+          Condition="'$(_BinderyDirectReference)' == 'true'" />
+
   <ItemGroup Condition="'$(UseMaui)' == 'true' And '$(MSBuildProjectExtension)' == '.csproj'
     And ($([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'
       Or $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android')">

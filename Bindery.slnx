@@ -1,13 +1,14 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Bindery.Engine/Bindery.Engine.csproj" />
-    <Project Path="src/Bindery.Runtime/Bindery.Runtime.csproj" />
+    <Project Path="src/Bindery/Bindery.csproj" />
   </Folder>
-  <Folder Name="/src/Bindery.Sdk/">
-    <Project Path="src/Bindery.Sdk/Bindery.Sdk.csproj" />
-    <File Path="src/Bindery.Sdk/build/Bindery.Sdk.props" />
-    <File Path="src/Bindery.Sdk/build/Bindery.Sdk.targets" />
-    <File Path="src/Bindery.Sdk/build/Bindery.NativeResources.targets" />
+  <Folder Name="/src/Bindery/MSBuild/">
+    <File Path="src/Bindery/MSBuild/build/Bindery.props" />
+    <File Path="src/Bindery/MSBuild/integration/Bindery.Integration.targets" />
+    <File Path="src/Bindery/MSBuild/integration/Bindery.NativeResources.targets" />
+    <File Path="src/Bindery/MSBuild/buildTransitive/Bindery.targets" />
+    <File Path="src/Bindery/MSBuild/buildTransitive/BinderyMauiLifecycleExtensions.cs" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Bindery.Engine.Tests/Bindery.Engine.Tests.csproj" />
@@ -23,7 +24,8 @@
     <Project Path="samples/Battery/Acme.Device/Acme.Device.csproj" />
     <Project Path="samples/Battery/Acme.Device.MauiApp/Acme.Device.MauiApp.csproj" />
   </Folder>
-  <!-- samples/PackageConsumer is not in the solution: it restores the packages made by its pack.sh. -->
+  <!-- Battery restores Bindery from the local feed created by pack.sh. -->
+  <!-- The Greeter NuGet consumer is built separately. -->
   <Folder Name="/docs/">
     <File Path="docs/piano.md" />
     <File Path="docs/design.md" />

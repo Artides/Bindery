@@ -37,9 +37,9 @@ Ogni assunzione è chiusa da uno spike indicato nel registro dei rischi.
 
 1. Un P/Invoke verso un framework dinamico, risolto per nome, funziona su CoreCLR iOS e su NativeAOT. **Vera sul simulatore (M0);** NativeAOT compila e linka per dispositivo, l'esecuzione su dispositivo resta da verificare.
 2. Java.Interop in .NET 11 permette di registrare metodi nativi con puntatori a funzione. **Vera (M0):** `JniEnvironment.Types.RegisterNatives(JniObjectReference, ReadOnlySpan<JniNativeMethod>)`.
-3. ~~`dotnet pack` impacchetta i `NativeReference` di una class library non-binding nel sidecar `.resources`.~~ **Falsa (M0):** il workload crea il sidecar solo nei binding project. `Bindery.Sdk` chiama direttamente il task `CreateBindingResourcePackage`; da lì in poi `pack` e il consumo funzionano senza altro (R2).
+3. ~~`dotnet pack` impacchetta i `NativeReference` di una class library non-binding nel sidecar `.resources`.~~ **Falsa (M0):** il workload crea il sidecar solo nei binding project. `Bindery.NativeResources.targets` chiama direttamente il task `CreateBindingResourcePackage`; da lì in poi `pack` e il consumo funzionano senza altro (R2).
 4. La toolchain Swift di Xcode 27 espone `@_cdecl` o l'equivalente ufficiale `@c`. **Vera (M0):** Swift 6.4 supporta `@c`.
-5. I pacchetti NuGet di Kotlin stdlib e kotlinx.coroutines sono disponibili per `net11.0-android`. **Vera:** stdlib in M0 (`Xamarin.Kotlin.StdLib`), coroutines in M4 (`Xamarin.KotlinX.Coroutines.Android` 1.10.2.3, dipendenza di `Bindery.Runtime`).
+5. I pacchetti NuGet di Kotlin stdlib e kotlinx.coroutines sono disponibili per `net11.0-android`. **Vera:** stdlib in M0 (`Xamarin.Kotlin.StdLib`), coroutines in M4 (`Xamarin.KotlinX.Coroutines.Android` 1.10.2.3, dipendenza di `Bindery`).
 6. .NET for Android applica con R8 il file `proguard.txt` contenuto negli AAR. **Vera (M0).**
 7. Il debugger Java e il debugger .NET si agganciano insieme allo stesso processo Android su CoreCLR.
 8. `add` può leggere in modo automatico il pacchetto NuGet che .NET for Android suggerisce per un artefatto Maven (errore XA4242 della verifica delle dipendenze Java). **Vera (M4), in altra forma:** `add` non interpreta l'errore ma legge la stessa mappa (`microsoft-packages-*.json`, dalla cache del workload o da aka.ms). La versione NuGet non è quella Maven: si sceglie la stabile più alta con la stessa major ([m4-esito.md](m4-esito.md)).
@@ -68,7 +68,7 @@ Le righe marcate **\[DV\]** chiudono un punto "Da valutare" del prompt; le alter
 | D16 | Kotlin: codec generato su `org.json`, stdlib e coroutines dai pacchetti NuGet esistenti. | kotlinx.serialization; jar di Kotlin dentro l'AAR. | Zero dipendenze nuove e nessuna classe duplicata con i pacchetti AndroidX dell'app (§6). |
 | D17 | Il codice in `Generated/` è rigenerato a ogni build ed escluso da git. Il `.xcodeproj` generato, invece, sta in git. Nessun file di snapshot: l'unico versionamento è git. | `Generated/` sotto controllo di versione; snapshot dei contratti. | Il contratto C# resta l'unica fonte; nessun diff rumoroso. Il `.xcodeproj` in git permette di aprire il progetto in Xcode senza una build (§6). |
 | D18 | Un SDK nativo condiviso viaggia in un pacchetto NuGet "carrier" dedicato. | Ogni integrazione incorpora la propria copia. | Due copie dello stesso SDK rompono il dexing su Android e duplicano le classi Objective-C su iOS (§6). |
-| D19 | Il Runtime è un solo pacchetto: attributi, eccezioni, messaggistica e provider. Nessuna API pubblica di canale o di codec. | Pacchetto Abstractions separato; interfacce pubbliche di messenger e codec. | I canali li usa solo il codice generato, e ogni API pubblica va versionata. Il punto di estensione per un codec futuro sono i generatori (§5.1). |
+| D19 | Il runtime è un solo assembly: attributi, eccezioni, messaggistica e provider. Il pacchetto Bindery include anche gli strumenti di build. Nessuna API pubblica di canale o di codec. | Pacchetto Abstractions separato; interfacce pubbliche di messenger e codec. | I canali li usa solo il codice generato, e ogni API pubblica va versionata. Il punto di estensione per un codec futuro sono i generatori (§5.1). |
 | D20 | Nessun timeout nel framework: chi vuole un limite annulla il `CancellationToken`. | Attributo `[NativeTimeout]` e timeout globale. | Duplicano la cancellazione, che ogni metodo ha già. |
 | D21 | Tre progetti .NET: Runtime, Engine, Sdk, Maui. L'Engine è anche la CLI. | Un progetto per responsabilità (quattordici). | Le responsabilità restano come cartelle; un confine tra assembly serve solo dove cambia il target o la distribuzione (§4.1). |
 
@@ -219,16 +219,15 @@ I due riquadri evidenziati sono l'unico codice di interop: appartengono al frame
 
 ### 4.1 Progetti della solution
 
-Tre progetti .NET e due nativi. Le responsabilità interne dell'Engine sono cartelle, non assembly: un confine tra assembly esiste solo dove cambia il target o il modo di distribuzione.
+Due progetti .NET di prodotto e due componenti nativi. L’Engine è un eseguibile separato perché gira sull’host, mentre il runtime è compilato per le piattaforme del consumer.
 
 | Progetto | Responsabilità | Dipende da |
 | --- | --- | --- |
-| `Bindery.Runtime` | Attributi dei contratti ed eccezioni pubbliche. Messaggistica interna: invio e ricezione delle buste, correlazione, cancellazione, flussi di eventi. Estensioni DI. Provider Apple e Android per target. Trasporta `BinderyCore.xcframework` e `bindery-core.aar`. | Astrazioni di DI e logging di Microsoft.Extensions |
-| `Bindery.Engine` | Eseguibile unico per build e CLI. Cartelle: analisi dei contratti con Roslyn e diagnostiche BND1xxx; IR, serializzabile per il confronto di `sync`; generatori C#, Swift e Kotlin; scaffolding non distruttivo; sync; dipendenze native; comandi della CLI. | Roslyn |
-| `Bindery.Sdk` | Solo packaging: file `.props` e `.targets` che lanciano l'Engine con il task `Exec`, più i binari dell'Engine. Nessun task MSBuild compilato. | — |
+| `src/Bindery/Bindery.csproj` | Packaging, integrazione MSBuild e attributi dei contratti ed eccezioni pubbliche. Messaggistica interna: invio e ricezione delle buste, correlazione, cancellazione, flussi di eventi. Estensioni DI. Provider Apple e Android per target. Trasporta `BinderyCore.xcframework` e `bindery-core.aar`. | Astrazioni di DI e logging di Microsoft.Extensions |
+| `src/Bindery.Engine/Bindery.Engine.csproj` | Eseguibile unico per build e CLI. Cartelle: analisi dei contratti con Roslyn e diagnostiche BND1xxx; IR, serializzabile per il confronto di `sync`; generatori C#, Swift e Kotlin; scaffolding non distruttivo; sync; dipendenze native; comandi della CLI. | Roslyn |
 | `native/apple/BinderyCore`, `native/android/bindery-core` | Bridge generico Swift e Kotlin. | — |
 
-Il vincolo del prompt è rispettato: `Bindery.Runtime` non dipende da Roslyn, Gradle, Xcode né dagli strumenti di generazione. Build e CLI eseguono lo stesso Engine, quindi analisi e generazione esistono una volta sola e non possono divergere. L'Engine gira fuori dal processo MSBuild per non entrare in conflitto con la versione di Roslyn del compilatore.
+Il runtime managed in `Bindery.dll` è indipendente da Roslyn e dall’Engine. Build e CLI eseguono lo stesso Engine, quindi analisi e generazione esistono una volta sola e non possono divergere. L'Engine gira fuori dal processo MSBuild per non entrare in conflitto con la versione di Roslyn del compilatore.
 
 **Perché l'Engine genera anche il C#.** Un source generator non può scrivere i file Swift e Kotlin, quindi l'Engine serve in ogni caso. Affiancargli un generatore dentro il compilatore vorrebbe dire due host per la stessa analisi, una libreria condivisa vincolata a `netstandard2.0` e un controllo a runtime per scoprire se i due hanno prodotto risultati diversi. Con un solo Engine il C# generato è un insieme di file in `obj/bindery/` aggiunti alla compilazione, come fanno gli strumenti basati su file (per esempio Grpc.Tools). Il consumatore non perde nulla: usa l'interfaccia del contratto, scritta a mano, e l'estensione DI già compilata nel pacchetto.
 
@@ -236,11 +235,10 @@ Il vincolo del prompt è rispettato: `Bindery.Runtime` non dipende da Roslyn, Gr
 
 | Pacchetto | Contenuto | Chi lo referenzia |
 | --- | --- | --- |
-| `Bindery.Runtime` | Attributi, eccezioni, runtime managed e bridge nativi compilati. | Ogni pacchetto di integrazione, come unica dipendenza. |
-| `Bindery.Sdk` | Engine e target MSBuild. Dipendenza di sviluppo (`PrivateAssets=all`). | Solo il progetto di integrazione. |
+| `Bindery` | Runtime managed, bridge nativi compilati, Engine in `tools/` e integrazione MSBuild. | Progetti di integrazione. |
 | `dotnet-bindery` | Lo stesso Engine, impacchettato come Global Tool e Local Tool. | Chi sviluppa l'integrazione. |
 
-Il consumatore di un pacchetto di integrazione riceve solo `Bindery.Runtime`: né la CLI né gli strumenti di design-time arrivano nella sua app.
+Il consumer riceve transitivamente `Bindery`. La build dell’app usa il runtime, gli asset nativi e il target MAUI. Il riferimento diretto attiva la generazione nel progetto di integrazione tramite `build/Bindery.props`.
 
 ### 4.3 Semantica di threading ed errori
 
@@ -275,7 +273,7 @@ Il consumatore di un pacchetto di integrazione riceve solo `Bindery.Runtime`: n�
 | Apertura URL | Inoltro dal delegate della scena. | Inoltro da `OnNewIntent`. | Una riga per hook. |
 | Notifiche push | Inoltro di token e payload dall'app delegate. | Di norma gestite dal servizio dell'SDK dichiarato nel manifest. | Una riga per hook su iOS. |
 
-Gli handler ricevono un `BinderyContext` e possono implementare un protocollo opzionale di lifecycle. Nelle app MAUI iOS e Android, `builder.UseBinderyLifecycle()` registra gli eventi di MAUI tramite `ConfigureLifecycleEvents`. Il pacchetto `Bindery.Runtime` fornisce l'estensione come sorgente compilato dal progetto MAUI. Su iOS le notifiche push richiedono gli hook nel `MauiUIApplicationDelegate`. È stato scartato lo swizzling dell'app delegate: è fragile ed è in contrasto con il lifecycle UIScene ormai obbligatorio.
+Gli handler ricevono un `BinderyContext` e possono implementare un protocollo opzionale di lifecycle. Nelle app MAUI iOS e Android, `builder.UseBinderyLifecycle()` registra gli eventi di MAUI tramite `ConfigureLifecycleEvents`. Il pacchetto `Bindery` fornisce l'estensione come sorgente compilato dal progetto MAUI. Su iOS le notifiche push richiedono gli hook nel `MauiUIApplicationDelegate`. È stato scartato lo swizzling dell'app delegate: è fragile ed è in contrasto con il lifecycle UIScene ormai obbligatorio.
 
 ### 4.6 Debug e osservabilità
 
@@ -473,7 +471,7 @@ In nessun caso viene generato un binding delle API delle librerie.
 ### 6.5 Conflitti e coesistenza
 
 - **Dipendenze Maven già fornite da NuGet.** La conversione del punto precedente evita di incorporare un JAR che l'app riceve già da un pacchetto AndroidX o Kotlin. Kotlin stdlib e coroutines non entrano mai negli AAR di Bindery.
-- **Più pacchetti Bindery nella stessa app.** Il core arriva solo da `Bindery.Runtime` e NuGet ne risolve una versione. Ogni modulo dichiara la versione di ABI e il core rifiuta quelle incompatibili. I moduli Swift hanno nomi univoci. Il codice Kotlin generato usa il livello di API Kotlin più basso supportato, quindi funziona con la stdlib più recente scelta da NuGet.
+- **Più pacchetti Bindery nella stessa app.** Il core arriva solo da `Bindery` e NuGet ne risolve una versione. Ogni modulo dichiara la versione di ABI e il core rifiuta quelle incompatibili. I moduli Swift hanno nomi univoci. Il codice Kotlin generato usa il livello di API Kotlin più basso supportato, quindi funziona con la stdlib più recente scelta da NuGet.
 - **Lo stesso SDK portato da due pacchetti.** Ogni pacchetto contiene un file di metadati con coordinate, versione e hash degli artefatti nativi incorporati. Un target nell'app li confronta e fallisce con BND4004, indicando la soluzione: spostare l'SDK in un pacchetto carrier condiviso (D18).
 
 ### 6.6 Requisiti degli store
@@ -492,7 +490,7 @@ In nessun caso viene generato un binding delle API delle librerie.
 | `lib/net11.0-android/` | Assembly con i proxy; AAR del modulo e AAR/JAR degli SDK. |
 | `buildTransitive/` | Da M5: target per il controllo di coesistenza e per l'SDK fornito dal consumatore. |
 | Metadati | Elenco degli artefatti nativi incorporati. |
-| Dipendenze NuGet | `Bindery.Runtime` e i pacchetti che forniscono le dipendenze Maven mappate. |
+| Dipendenze NuGet | `Bindery` e i pacchetti che forniscono le dipendenze Maven mappate. |
 
 **SDK non ridistribuibile.** Con `redistribute: false` su una dipendenza, l'SDK serve a compilare ma non entra nel pacchetto. Il consumatore indica il percorso con un item `BinderySdk`; se manca, la build fallisce con BND4002. Su iOS vale il vincolo di linkage statico segnalato in §3.2.
 
@@ -596,7 +594,7 @@ I primi due rischi possono invalidare il meccanismo scelto e sono chiusi da M0. 
 | # | Rischio | Probabilità | Impatto | Mitigazione | Spike |
 | --- | --- | --- | --- | --- | --- |
 | R1 | Su CoreCLR iOS, senza JIT, il P/Invoke verso un framework dinamico o il thunk di `[UnmanagedCallersOnly]` non funzionano in tutte le configurazioni. Il runtime è nuovo su questa piattaforma. | Media | Alto | Ripieghi senza cambiare la superficie C: shim Objective-C (D1-B) oppure linkage statico. | M0 |
-| R2 | `dotnet pack` non trasporta i `NativeReference` di una libreria non-binding. **Verificato in M0: vero.** | — | — | Chiuso: `Bindery.Sdk` invoca il task `CreateBindingResourcePackage` del workload dopo `CoreCompile`. Dipende da un task interno del workload: coperto da un test in CI. | M0 |
+| R2 | `dotnet pack` non trasporta i `NativeReference` di una libreria non-binding. **Verificato in M0: vero.** | — | — | Chiuso: `Bindery.NativeResources.targets` invoca il task `CreateBindingResourcePackage` del workload dopo `CoreCompile`. Dipende da un task interno del workload: coperto da un test in CI. | M0 |
 | R3 | Java.Interop non espone la registrazione con puntatori a funzione, oppure CoreCLR su Android mostra instabilità. | Media | Medio | Tabella JNI grezza; in ultima istanza l'alternativa B di D5. | M0 |
 | R4 | Incompatibilità binaria Swift tra il core e i moduli compilati con versioni diverse di Xcode. | Media | Alto | Library evolution sul core, superficie pubblica minima, CI con due versioni di Xcode. Ripiego: interfaccia solo C anche tra modulo e core. | All'inizio di M2 |
 | R5 | Il linkage statico di codice Swift in un'app .NET richiede flag fragili. | Alta | Medio | Dinamico di default; statico solo su richiesta, documentato, in M5. | M5; in M0 solo come ripiego di R1 |
@@ -618,7 +616,7 @@ Restano sette decisioni del committente: la 1, la 5 e la 7 sono già prese; la 9
 ### Proposte
 
 - **Licenza.** MIT (D10). Il codice generato non è soggetto alla licenza del framework.
-- **Versionamento.** SemVer, con la stessa versione per tutti i pacchetti Bindery. La versione maggiore del Runtime identifica la compatibilità di ABI e protocollo. Un pacchetto generato con l'Sdk X.Y dipende dal Runtime nell'intervallo `[X.Y, X+1)`: un Runtime più recente della stessa versione maggiore è sempre accettato.
+- **Versionamento.** SemVer, con la stessa versione per tutti i pacchetti Bindery. La versione maggiore del Runtime identifica la compatibilità di ABI e protocollo. Il nuspec di un pacchetto di integrazione dichiara la versione minima di `Bindery` usata per generarlo. La compatibilità a runtime è verificata dal controllo di ABI dei moduli.
 - **Esempi.** Un'integrazione completa di un SDK reale per le due piattaforme; un'app MAUI e un'app senza MAUI che la consumano; un esempio con due pacchetti nella stessa app.
 - **Documentazione minima.** Guida introduttiva, contratti e tipi, dipendenze e packaging, collegamento dell'app ospite, elenco delle diagnostiche, risoluzione dei problemi, guida per chi contribuisce.
 

@@ -2,7 +2,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Bindery.Engine/Bindery.Engine.csproj" />
     <!-- The contract attributes, referenced by the in-memory compilations. -->
-    <ProjectReference Include="../../src/Bindery.Runtime/Bindery.Runtime.csproj" SetTargetFramework="TargetFramework=net11.0" />
+    <ProjectReference Include="../../src/Bindery/Bindery.csproj" SetTargetFramework="TargetFramework=net11.0" />
     <Compile Remove="Golden/**" />
     <None Include="Golden/**" CopyToOutputDirectory="Never" />
   </ItemGroup>

@@ -11,8 +11,8 @@
     <BinderyPlatform Condition="'$(BinderyPlatform)' == '' And '$(_BinderyTargetPlatform)' == 'ios'">ios</BinderyPlatform>
     <BinderyPlatform Condition="'$(BinderyPlatform)' == '' And '$(_BinderyTargetPlatform)' == 'android'">android</BinderyPlatform>
     <BinderyPlatform Condition="'$(BinderyPlatform)' == ''">none</BinderyPlatform>
-    <BinderyEngineCommand Condition="'$(BinderyEngineCommand)' == ''">dotnet &quot;$(MSBuildThisFileDirectory)../tools/bindery.dll&quot;</BinderyEngineCommand>
-    <BinderyEngineAssembly Condition="'$(BinderyEngineAssembly)' == ''">$(MSBuildThisFileDirectory)../tools/bindery.dll</BinderyEngineAssembly>
+    <BinderyEngineCommand Condition="'$(BinderyEngineCommand)' == ''">dotnet &quot;$(MSBuildThisFileDirectory)../tools/Bindery.Engine.dll&quot;</BinderyEngineCommand>
+    <BinderyEngineAssembly Condition="'$(BinderyEngineAssembly)' == ''">$(MSBuildThisFileDirectory)../tools/Bindery.Engine.dll</BinderyEngineAssembly>
     <BinderyAppleDir>$(MSBuildProjectDirectory)/native/apple/</BinderyAppleDir>
     <BinderyAndroidDir>$(MSBuildProjectDirectory)/native/android/</BinderyAndroidDir>
     <BinderyConfigFile>$(MSBuildProjectDirectory)/bindery.json</BinderyConfigFile>
@@ -41,12 +41,12 @@
       <BinderyIntermediateDir>$(MSBuildProjectDirectory)/$(IntermediateOutputPath)bindery/</BinderyIntermediateDir>
     </PropertyGroup>
     <ItemGroup>
-      <_BinderyRuntimeReference Include="@(ReferencePath)" Condition="'%(Filename)' == 'Bindery.Runtime'" />
+      <_BinderyRuntimeReference Include="@(ReferencePath)" Condition="'%(Filename)' == 'Bindery'" />
     </ItemGroup>
     <PropertyGroup>
       <_BinderyRuntimeDir>@(_BinderyRuntimeReference->'%(RootDir)%(Directory)')</_BinderyRuntimeDir>
-      <BinderyRuntimeResources Condition="Exists('$(_BinderyRuntimeDir)Bindery.Runtime.resources.zip')">$(_BinderyRuntimeDir)Bindery.Runtime.resources.zip</BinderyRuntimeResources>
-      <BinderyRuntimeResources Condition="'$(BinderyRuntimeResources)' == '' And Exists('$(_BinderyRuntimeDir)Bindery.Runtime.resources')">$(_BinderyRuntimeDir)Bindery.Runtime.resources</BinderyRuntimeResources>
+      <BinderyRuntimeResources Condition="Exists('$(_BinderyRuntimeDir)Bindery.resources.zip')">$(_BinderyRuntimeDir)Bindery.resources.zip</BinderyRuntimeResources>
+      <BinderyRuntimeResources Condition="'$(BinderyRuntimeResources)' == '' And Exists('$(_BinderyRuntimeDir)Bindery.resources')">$(_BinderyRuntimeDir)Bindery.resources</BinderyRuntimeResources>
     </PropertyGroup>
     <ItemGroup Condition="'$(BinderyPlatform)' == 'android' And '$(_BinderyRuntimeDir)' != ''">
       <_BinderyAndroidCore Include="$(_BinderyRuntimeDir)bindery-core*.aar" />
@@ -152,10 +152,6 @@
     <AndroidGradleProject Include="$(BinderyAndroidDir)build.gradle.kts" ModuleName="bridge"
                           Configuration="$(Configuration)" Bind="false" Pack="true" Visible="false" />
   </ItemGroup>
-
-  <!-- SDK dependencies written by `bindery add android` (PackageReference must exist at restore). -->
-  <Import Project="$(BinderyAndroidDir)Bindery.Dependencies.props"
-          Condition="'$(BinderyEnabled)' == 'true' And '$(BinderyPlatform)' == 'android' And Exists('$(BinderyAndroidDir)Bindery.Dependencies.props')" />
 
   <Import Project="$(MSBuildThisFileDirectory)Bindery.NativeResources.targets" Condition="'$(BinderyPlatform)' == 'ios'" />
 </Project>

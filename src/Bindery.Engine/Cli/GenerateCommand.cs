@@ -21,7 +21,7 @@ public sealed class GenerateOptions
     public List<string> Defines { get; } = [];
     public bool Nullable { get; set; } = true;
     public string? RuntimeResources { get; set; }
-    /// <summary>The bindery-core AAR of the referenced Bindery.Runtime (Android target).</summary>
+    /// <summary>The bindery-core AAR of the referenced Bindery (Android target).</summary>
     public string? AndroidCore { get; set; }
     public bool DryRun { get; set; }
     public bool Verbose { get; set; }
@@ -102,7 +102,7 @@ public static class GenerateCommand
         return new GenerateResult(module, diagnostics, output);
     }
 
-    /// <summary>Dynamic vendor XCFrameworks, one absolute path per line; read by Bindery.Sdk.targets.</summary>
+    /// <summary>Dynamic vendor XCFrameworks, one absolute path per line; read by Bindery.Integration.targets.</summary>
     public const string NativeReferencesFile = "native-references.txt";
 
     private static bool IsGeneratedCSharpSource(string source, GenerateOptions options) =>
@@ -155,11 +155,11 @@ public static class GenerateCommand
             HasPrivacyManifest: true));
         foreach (var (name, content) in project.Generate()) output.Write(Path.Combine(appleDirectory, name), content);
 
-        // The core comes from the Bindery.Runtime package: expand it where the Xcode project expects it.
+        // The core travels with Bindery.dll: expand it where the Xcode project expects it.
         if (options.RuntimeResources is null)
         {
             diagnostics.Add(new Diagnostic(Codes.RuntimeNotFound, Severity.Error,
-                "BinderyCore.xcframework was not found: Bindery.Runtime must be referenced for the iOS target."));
+                "BinderyCore.xcframework was not found: the iOS target needs the native assets from the Bindery package."));
             return;
         }
         if (!options.DryRun) CopyAppleCoreFrameworkIfChanged(options.RuntimeResources, Path.Combine(appleDirectory, ".bindery"));
@@ -197,11 +197,11 @@ public static class GenerateCommand
         if (!options.DryRun && !OperatingSystem.IsWindows())
             File.SetUnixFileMode(gradlew, File.GetUnixFileMode(gradlew) | UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute);
 
-        // The core classes come from the Bindery.Runtime AAR: the module compiles against them (compileOnly).
+        // The core classes come from the Bindery AAR: the module compiles against them (compileOnly).
         if (options.AndroidCore is null)
         {
             diagnostics.Add(new Diagnostic(Codes.RuntimeNotFound, Severity.Error,
-                "bindery-core.aar was not found: Bindery.Runtime must be referenced for the Android target."));
+                "bindery-core.aar was not found: the Android target needs the native assets from the Bindery package."));
             return;
         }
         if (!options.DryRun) ExtractAndroidCoreClassesIfChanged(options.AndroidCore, Path.Combine(androidDirectory, ".bindery"));
@@ -242,7 +242,7 @@ public static class GenerateCommand
         var info = File.Exists(resources) ? new FileInfo(resources) : null;
         string key = info is not null ? $"{resources}|{info.Length}|{info.LastWriteTimeUtc.Ticks}"
             : Directory.Exists(resources) ? $"{resources}|{Directory.GetLastWriteTimeUtc(Path.Combine(resources, "BinderyCore.xcframework")).Ticks}"
-            : throw new InvalidDataException($"Bindery.Runtime resources not found at {resources}");
+            : throw new InvalidDataException($"Bindery resources not found at {resources}");
         if (Directory.Exists(target) && File.Exists(stamp) && File.ReadAllText(stamp) == key) return;
 
         if (Directory.Exists(target)) Directory.Delete(target, recursive: true);

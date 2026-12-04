@@ -155,7 +155,12 @@ public static class AddCommand
         config.Save(dir);
         Directory.CreateDirectory(android);
         File.WriteAllText(Path.Combine(android, AndroidDependencies.PropsFile), props);
-        Console.WriteLine($"bindery: updated {BinderyConfig.FileName} and native/android/{AndroidDependencies.PropsFile}. Build the project to regenerate the Gradle project.");
+        Console.WriteLine($"bindery: updated {BinderyConfig.FileName} and native/android/{AndroidDependencies.PropsFile}.");
+        Console.WriteLine($"""
+            If the integration project does not already import the generated props, add:
+              <Import Project="native/android/{AndroidDependencies.PropsFile}" />
+            Build the project to regenerate the Gradle project.
+            """);
         return 0;
     }
 
