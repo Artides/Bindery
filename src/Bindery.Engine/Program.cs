@@ -39,7 +39,7 @@ public static class Program
     /// <summary>The NuGet version of the Bindery packages built with this Engine.</summary>
     public static string PackageVersion =>
         (System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(typeof(Program).Assembly)
-            ?.InformationalVersion ?? "0.1.0").Split('+')[0];
+            ?.InformationalVersion ?? typeof(Program).Assembly.GetName().Version!.ToString(3)).Split('+')[0];
 
     internal static int Report(GenerateResult result, bool verbose, bool dryRun)
     {

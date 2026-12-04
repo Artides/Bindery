@@ -42,7 +42,7 @@ dotnet src/Bindery.Engine/bin/Debug/net11.0/bindery.dll <init|generate|sync|add|
 
 - Never run `dotnet test` on `Bindery.slnx`: for any project with a mobile TFM (even a library) the CLI asks for a device. Use `Bindery.Tests.slnf`.
 - Don't pass `-p:PublishAot=true` on the command line: as a global property it reaches the `net11.0` builds of multi-targeted libraries during restore (NETSDK1203). Set it in the app project (the sample uses `-p:SampleAot=true`).
-- The consumer app restores from `artifacts/packages` into its own cache (`artifacts/consumer-packages`): packages are always `0.1.0-dev`, so rerun `pack.sh` (which empties that cache) after changing anything packaged. To try the tool, install it with `--tool-path` and `NUGET_PACKAGES` pointing to a scratch directory, for the same reason.
+- The consumer app restores from `artifacts/packages` into its own cache (`artifacts/consumer-packages`): packages use the version in `Directory.Build.props`, so rerun `pack.sh` (which empties that cache) after changing anything packaged. To try the tool, install it with `--tool-path` and `NUGET_PACKAGES` pointing to a scratch directory, for the same reason.
 - `run-sim.sh` picks the newest iPhone simulator except "iPhone Duo" (its stdout forwarding breaks after a pending alert), or `BINDERY_SIM_UDID`; on iOS 27 `simctl openurl` shows a confirmation alert, so URL tests open the URL from inside the app instead.
 
 ## Architecture
