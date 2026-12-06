@@ -200,6 +200,21 @@ The package contains the integration assembly and native assets for the requeste
 
 The app keeps the same registration and service calls. The Bindery runtime restores transitively. App developers need the usual .NET mobile build tools for their target platform.
 
+## AI coding agents
+
+The [Bindery skill](skills/bindery/SKILL.md) guides coding agents working in .NET consumer projects through service changes, integration setup, and vendor SDK registration.
+
+For Codex, run these commands from the root of your consumer repository. Replace `/path/to/Bindery` with the absolute path to your Bindery checkout.
+
+```sh
+mkdir -p .agents/skills
+cp -R "/path/to/Bindery/skills/bindery" .agents/skills/
+```
+
+Open Codex in the consumer repository and ask in natural language, or prefix your request with `$bindery` to select the skill explicitly.
+
+> Add a method to the existing battery service and implement it on iOS and Android.
+
 ## CLI reference
 
 | Command | When to use it |
