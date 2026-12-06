@@ -61,6 +61,14 @@ public sealed class BinderyMessenger : IDisposable
         return call.Task;
     }
 
+    public Task<NativeView> InvokeNativeViewAsync(string serviceId, string methodId, PayloadWriter? writeArguments, CancellationToken cancellationToken)
+    {
+        var call = new PendingRequest<NativeView>(serviceId, methodId, null, static view =>
+            view?.Invoke() ?? throw BinderyJson.CodecError("Missing native view in response."));
+        SendRequest(call, writeArguments, cancellationToken);
+        return call.Task;
+    }
+
     public Task InvokeAsync(string serviceId, string methodId, PayloadWriter? writeArguments, CancellationToken cancellationToken)
     {
         var call = new PendingRequest<bool>(serviceId, methodId, null);
@@ -112,7 +120,7 @@ public sealed class BinderyMessenger : IDisposable
 
     // ---------------------------------------------------------------- inbound
 
-    private void OnMessage(byte[] message)
+    private void OnMessage(byte[] message, Func<NativeView>? view)
     {
         if (_disposed) return;
         EnvelopeHeader header;
@@ -128,7 +136,7 @@ public sealed class BinderyMessenger : IDisposable
         {
             case MessageType.Response:
             case MessageType.End:
-                if (_pendingCalls.TryRemove(header.Id, out var completedCall)) completedCall.Complete(ref header, message);
+                if (_pendingCalls.TryRemove(header.Id, out var completedCall)) completedCall.Complete(ref header, message, view);
                 break; // a late response after cancellation is dropped
             case MessageType.Event:
                 if (_pendingCalls.TryGetValue(header.Id, out var stream)) stream.OnEvent(ref header, message);
@@ -236,7 +244,7 @@ public sealed class BinderyMessenger : IDisposable
         public string Method { get; } = method;
         public CancellationTokenRegistration CancellationRegistration { get; set; }
 
-        public abstract void Complete(ref EnvelopeHeader header, byte[] message);
+        public abstract void Complete(ref EnvelopeHeader header, byte[] message, Func<NativeView>? view);
         public virtual void OnEvent(ref EnvelopeHeader header, byte[] message) { }
         public abstract void Fail(Exception error);
         public abstract void Cancel(CancellationToken token);
@@ -251,15 +259,21 @@ public sealed class BinderyMessenger : IDisposable
         };
     }
 
-    private sealed class PendingRequest<T>(string service, string method, PayloadReader<T>? reader) : PendingCall(service, method)
+    private sealed class PendingRequest<T>(string service, string method, PayloadReader<T>? reader, Func<Func<NativeView>?, T>? readView = null) : PendingCall(service, method)
     {
         private readonly TaskCompletionSource<T> _completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public Task<T> Task => _completion.Task;
 
-        public override void Complete(ref EnvelopeHeader header, byte[] message)
+        public override void Complete(ref EnvelopeHeader header, byte[] message, Func<NativeView>? view)
         {
             CancellationRegistration.Dispose();
             if (GetResponseException(ref header) is { } error) { _completion.TrySetException(error); return; }
+            if (readView is not null)
+            {
+                try { _completion.TrySetResult(readView(view)); }
+                catch (Exception ex) { _completion.TrySetException(ex); }
+                return;
+            }
             if (reader is null || !header.HasPayload) { _completion.TrySetResult(default!); return; }
             try
             {
@@ -326,7 +340,7 @@ public sealed class BinderyMessenger : IDisposable
             }
         }
 
-        public override void Complete(ref EnvelopeHeader header, byte[] message) => _channel.Writer.TryComplete(GetResponseException(ref header));
+        public override void Complete(ref EnvelopeHeader header, byte[] message, Func<NativeView>? view) => _channel.Writer.TryComplete(GetResponseException(ref header));
         public override void Fail(Exception error) => _channel.Writer.TryComplete(error);
         public override void Cancel(CancellationToken token) => _channel.Writer.TryComplete(new OperationCanceledException(token));
     }

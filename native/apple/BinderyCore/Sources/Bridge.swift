@@ -3,13 +3,13 @@
 //   int32_t bnd_initialize(const bnd_host_t* host);
 //   void    bnd_send(const uint8_t* data, int32_t length);
 //
-//   typedef struct { int32_t abi_version; void (*on_message)(const uint8_t*, int32_t); } bnd_host_t;
+//   typedef struct { int32_t abi_version; void (*on_message)(const uint8_t*, int32_t, void* view); } bnd_host_t;
 //
 // Buffers are owned by the caller; the callee copies before returning (§3.1).
 
 import Foundation
 
-public typealias BndOnMessage = @convention(c) (UnsafePointer<UInt8>?, Int32) -> Void
+public typealias BndOnMessage = @convention(c) (UnsafePointer<UInt8>?, Int32, UnsafeMutableRawPointer?) -> Void
 
 /// Return codes of the C surface.
 public enum BndResult {

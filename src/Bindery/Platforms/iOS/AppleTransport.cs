@@ -15,7 +15,7 @@ internal sealed unsafe partial class AppleTransport : IBinderyTransport
     private struct BndHost
     {
         public int AbiVersion;
-        public delegate* unmanaged<byte*, int, void> OnMessage;
+        public delegate* unmanaged<byte*, int, nint, void> OnMessage;
     }
 
     [LibraryImport(Core)]
@@ -26,9 +26,9 @@ internal sealed unsafe partial class AppleTransport : IBinderyTransport
 
     private static readonly object s_gate = new();
     private static bool s_initialized;
-    private static volatile Action<byte[]>? s_receiver;
+    private static volatile Action<byte[], Func<NativeView>?>? s_receiver;
 
-    public void Start(Action<byte[]> receiver)
+    public void Start(Action<byte[], Func<NativeView>?> receiver)
     {
         lock (s_gate)
         {
@@ -51,11 +51,13 @@ internal sealed unsafe partial class AppleTransport : IBinderyTransport
     public void Stop() => s_receiver = null;
 
     [UnmanagedCallersOnly]
-    private static void OnMessage(byte* data, int lengthBytes)
+    private static void OnMessage(byte* data, int lengthBytes, nint view)
     {
         // The callee copies before returning (§3.1); managed work leaves the native thread at once.
         var copy = new ReadOnlySpan<byte>(data, lengthBytes).ToArray();
-        try { s_receiver?.Invoke(copy); }
+        try { s_receiver?.Invoke(copy, view == 0 ? null : () =>
+            new NativeView(ObjCRuntime.Runtime.GetNSObject((ObjCRuntime.NativeHandle)view, owns: false) as UIKit.UIView
+                ?? throw BinderyJson.CodecError("Invalid UIView in response."))); }
         catch (Exception ex) { Console.Error.WriteLine($"Bindery: inbound message handler failed: {ex}"); }
     }
 }

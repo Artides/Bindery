@@ -7,15 +7,15 @@ namespace Bindery.Runtime.Tests;
 /// <summary>An in-memory native side: records what .NET sends and lets the test answer.</summary>
 internal sealed class FakeTransport : IBinderyTransport
 {
-    private Action<byte[]>? _receiver;
+    private Action<byte[], Func<NativeView>?>? _receiver;
     public BlockingCollection<string> Sent { get; } = new();
     public bool Stopped { get; private set; }
 
-    public void Start(Action<byte[]> receiver) => _receiver = receiver;
+    public void Start(Action<byte[], Func<NativeView>?> receiver) => _receiver = receiver;
     public void Send(ReadOnlySpan<byte> message) => Sent.Add(Encoding.UTF8.GetString(message));
     public void Stop() => Stopped = true;
 
-    public void Deliver(string json) => _receiver!(Encoding.UTF8.GetBytes(json));
+    public void Deliver(string json, Func<NativeView>? view = null) => _receiver!(Encoding.UTF8.GetBytes(json), view);
 
     public string Next(TimeSpan? timeout = null) =>
         Sent.TryTake(out var m, timeout ?? TimeSpan.FromSeconds(5)) ? m : throw new TimeoutException("nothing sent");

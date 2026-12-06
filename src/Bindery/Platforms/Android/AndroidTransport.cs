@@ -20,9 +20,9 @@ internal sealed unsafe class AndroidTransport : IBinderyTransport
     private static bool s_initialized;
     private static JniObjectReference s_coreClassGlobalRef;
     private static JniMethodInfo? s_sendMethod;
-    private static volatile Action<byte[]>? s_receiver;
+    private static volatile Action<byte[], Func<NativeView>?>? s_receiver;
 
-    public void Start(Action<byte[]> receiver)
+    public void Start(Action<byte[], Func<NativeView>?> receiver)
     {
         lock (s_gate)
         {
@@ -32,11 +32,11 @@ internal sealed unsafe class AndroidTransport : IBinderyTransport
             s_coreClassGlobalRef = localClassRef.NewGlobalRef();
             JniObjectReference.Dispose(ref localClassRef);
 
-            ReadOnlySpan<byte> name = "onMessage\0"u8, signature = "([B)V\0"u8;
+            ReadOnlySpan<byte> name = "onMessage\0"u8, signature = "([BLandroid/view/View;)V\0"u8;
             fixed (byte* n = name)
             fixed (byte* s = signature)
             {
-                delegate* unmanaged<IntPtr, IntPtr, IntPtr, void> callback = &OnMessage;
+                delegate* unmanaged<IntPtr, IntPtr, IntPtr, IntPtr, void> callback = &OnMessage;
                 JniEnvironment.Types.RegisterNatives(s_coreClassGlobalRef, [new JniNativeMethod(n, s, (IntPtr)callback)]);
             }
 
@@ -72,7 +72,7 @@ internal sealed unsafe class AndroidTransport : IBinderyTransport
     public void Stop() => s_receiver = null;
 
     [UnmanagedCallersOnly]
-    private static void OnMessage(IntPtr jniEnvironment, IntPtr javaClass, IntPtr javaByteArray)
+    private static void OnMessage(IntPtr jniEnvironment, IntPtr javaClass, IntPtr javaByteArray, IntPtr view)
     {
         if (!JniEnvironment.BeginMarshalMethod(jniEnvironment, out var marshalEnvironment, out _)) return;
         try
@@ -82,7 +82,11 @@ internal sealed unsafe class AndroidTransport : IBinderyTransport
             int lengthBytes = JniEnvironment.Arrays.GetArrayLength(array);
             var copy = new byte[lengthBytes];
             fixed (byte* p = copy) JniEnvironment.Arrays.GetByteArrayRegion(array, 0, lengthBytes, (sbyte*)p);
-            s_receiver?.Invoke(copy);
+            // The JNI argument is local to this callback. GetObject acquires a managed peer
+            // synchronously, before the Task can hand the view to the caller.
+            s_receiver?.Invoke(copy, view == 0 ? null : () =>
+                new NativeView(Java.Lang.Object.GetObject<Android.Views.View>(view, Android.Runtime.JniHandleOwnership.DoNotTransfer)
+                    ?? throw BinderyJson.CodecError("Invalid Android View in response.")));
         }
         catch (Exception ex)
         {

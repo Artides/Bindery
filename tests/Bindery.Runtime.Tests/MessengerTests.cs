@@ -76,6 +76,33 @@ public class MessengerTests
     }
 
     [Fact]
+    public async Task LateNativeViewIsDroppedBeforeAcquiringItsReference()
+    {
+        var t = new FakeTransport();
+        using var m = FakeTransport.Messenger(t);
+        using var cts = new CancellationTokenSource();
+        var call = m.InvokeNativeViewAsync("s/x", "panel", null, cts.Token);
+        long id = Header(t.Next()).Id;
+
+        cts.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => call);
+        Assert.Equal((id, "cancel"), Header(t.Next()));
+        t.Deliver($$"""{"v":1,"t":"res","id":{{id}},"s":"ok"}""",
+            () => throw new InvalidOperationException("Late view reference was acquired"));
+        Assert.Equal(0, m.PendingCount);
+    }
+
+    [Fact]
+    public async Task SuccessfulNativeViewResponseRequiresAnAttachedView()
+    {
+        var t = new FakeTransport();
+        using var m = FakeTransport.Messenger(t);
+        var call = m.InvokeNativeViewAsync("s/x", "panel", null, Ct);
+        t.Deliver($$"""{"v":1,"t":"res","id":{{Header(t.Next()).Id}},"s":"ok"}""");
+        Assert.Equal(BinderyErrorCodes.Codec, (await Assert.ThrowsAsync<BinderyProtocolException>(() => call)).Code);
+    }
+
+    [Fact]
     public async Task AlreadyCancelledTokenSendsNothing()
     {
         var t = new FakeTransport();

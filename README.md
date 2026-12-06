@@ -241,3 +241,33 @@ Run project commands from a directory containing a single `.csproj`, or point th
 - [Battery sample](samples/Battery) for the complete integration and MAUI app.
 - [Greeter sample](samples/Greeter) for vendor SDK integration and end-to-end checks.
 - [Package consumer](samples/PackageConsumer) for an app that uses a packed integration.
+
+### Returning a native view
+
+A native service can return a view directly to a .NET iOS or Android app.
+
+```csharp
+[NativeService("firma")]
+public interface IFirmaService
+{
+    [MainThread]
+    Task<NativeView> CreaPannelloAsync();
+}
+```
+
+Return a `UIView` from Swift or an `android.view.View` from Kotlin. The view can
+be an instance of a private native subclass. The platform-specific C# caller
+receives the original native object through `View` and can add it to its UI.
+For example, on the iOS UI thread, when the handler returns a label:
+
+```csharp
+var result = await firma.CreaPannelloAsync();
+var label = (UIKit.UILabel)result.View;
+label.Text = "Firma qui";
+container.AddSubview(label);
+```
+
+Android exposes `Android.Views.View` instead. The Greeter iOS and Android apps
+both display a returned label and update its text from C#. Shared .NET projects
+can declare the contract using `NativeView`. Only native services returning
+`Task<NativeView>` directly can transfer a view.

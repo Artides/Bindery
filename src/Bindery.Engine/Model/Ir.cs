@@ -20,7 +20,7 @@ public enum MethodKind
 public enum TypeKind
 {
     Bool, String, Int32, Int64, Single, Double, Decimal, DateTime, DateTimeOffset, Guid, Bytes,
-    Enum, Dto, List, Dictionary,
+    Enum, Dto, List, Dictionary, NativeView,
 }
 
 public sealed record TypeRef(TypeKind Kind, bool Nullable = false, string? Name = null, TypeRef? Element = null)

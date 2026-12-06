@@ -44,6 +44,7 @@ public sealed class CSharpGenerator(ModuleModel module, TargetPlatform platform)
     {
         string core = type.Kind switch
         {
+            TypeKind.NativeView => "global::Bindery.NativeView",
             TypeKind.Bool => "bool",
             TypeKind.String => "string",
             TypeKind.Int32 => "int",
@@ -296,6 +297,9 @@ public sealed class CSharpGenerator(ModuleModel module, TargetPlatform platform)
             {
                 case MethodKind.Void:
                     cw.Line($"return messenger.InvokeAsync(ServiceId, \"{m.Id}\", {writer}, {ct});");
+                    break;
+                case MethodKind.Value when m.Result!.Kind == TypeKind.NativeView:
+                    cw.Line($"return messenger.InvokeNativeViewAsync(ServiceId, \"{m.Id}\", {writer}, {ct});");
                     break;
                 case MethodKind.Value:
                     cw.Line($"return messenger.InvokeAsync<{CSharpType(m.Result!)}>(ServiceId, \"{m.Id}\", {writer}, static (ref global::System.Text.Json.Utf8JsonReader __r0) => {ReadValueExpression(m.Result!, "__r0")}, {ct});");

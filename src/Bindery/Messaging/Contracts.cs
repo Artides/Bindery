@@ -6,8 +6,11 @@ namespace Bindery.Runtime;
 /// <summary>Bytes in, bytes out; never blocks (§3.1). One implementation per platform.</summary>
 internal interface IBinderyTransport
 {
-    /// <summary>Starts delivering inbound messages. The callback may run on any thread.</summary>
-    void Start(Action<byte[]> receiver);
+    /// <summary>
+    /// Starts delivering inbound messages on any thread. The optional view factory must be used
+    /// synchronously during the callback, while the native reference is valid.
+    /// </summary>
+    void Start(Action<byte[], Func<NativeView>?> receiver);
 
     void Send(ReadOnlySpan<byte> message);
 

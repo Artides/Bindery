@@ -38,6 +38,7 @@ public sealed class KotlinGenerator(ModuleModel module)
     {
         string core = type.Kind switch
         {
+            TypeKind.NativeView => "android.view.View",
             TypeKind.Bool => "Boolean",
             TypeKind.String => "String",
             TypeKind.Int32 => "Int",
@@ -271,6 +272,9 @@ public sealed class KotlinGenerator(ModuleModel module)
                     case MethodKind.Void:
                         cw.Line(onThread);
                         cw.Line("BinderyReply.Empty");
+                        break;
+                    case MethodKind.Value when m.Result!.Kind == TypeKind.NativeView:
+                        cw.Line($"BinderyReply.NativeView({onThread})");
                         break;
                     case MethodKind.Value:
                         cw.Line($"val result = {onThread}");

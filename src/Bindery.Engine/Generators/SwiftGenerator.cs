@@ -23,6 +23,7 @@ public sealed class SwiftGenerator(ModuleModel module)
     {
         string core = type.Kind switch
         {
+            TypeKind.NativeView => "UIKit.UIView",
             TypeKind.Bool => "Bool",
             TypeKind.String => "String",
             TypeKind.Int32 => "Int32",
@@ -176,6 +177,8 @@ public sealed class SwiftGenerator(ModuleModel module)
         cw.Line(Header);
         cw.Line("import Foundation");
         cw.Line("import BinderyCore");
+        if (module.NativeServices.Any(s => s.Methods.Any(m => m.Result?.Kind == TypeKind.NativeView)))
+            cw.Line("import UIKit");
         cw.Line();
 
         foreach (var s in module.Services)
@@ -212,6 +215,9 @@ public sealed class SwiftGenerator(ModuleModel module)
                     case MethodKind.Void:
                         cw.Line($"try await {invoke}");
                         cw.Line("return .empty");
+                        break;
+                    case MethodKind.Value when m.Result!.Kind == TypeKind.NativeView:
+                        cw.Line($"return .nativeView(BinderyView(try await {invoke}))");
                         break;
                     case MethodKind.Value:
                         cw.Line($"let result = try await {invoke}");
@@ -302,6 +308,11 @@ public sealed class SwiftGenerator(ModuleModel module)
         cw.Line("import Foundation");
         cw.Line("import BinderyCore");
         cw.Line();
+        if (service.Methods.Any(m => m.Result?.Kind == TypeKind.NativeView))
+        {
+            cw.Line("import UIKit");
+            cw.Line();
+        }
         cw.Line($"/// Native implementation of `{service.InterfaceFullName}` (`{service.Id}`).");
         cw.Line("/// This file is yours: Bindery created it once and will never change it.");
         cw.Open($"final class {HandlerName(service)}: {ProtocolName(service)}");

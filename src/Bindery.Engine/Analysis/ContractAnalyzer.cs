@@ -166,7 +166,11 @@ public sealed class ContractAnalyzer
                 break;
             case "System.Threading.Tasks.Task<TResult>":
                 methodKind = MethodKind.Value;
-                resultType = MapType(returnType!.TypeArguments[0], method, methodLocation + " (return)");
+                var result = returnType!.TypeArguments[0];
+                resultType = kind == ServiceKind.Native && IsNativeView(result)
+                    && result.NullableAnnotation != NullableAnnotation.Annotated
+                    ? new TypeRef(TypeKind.NativeView)
+                    : MapType(result, method, methodLocation + " (return)");
                 if (resultType is null) return null;
                 break;
             case "System.Collections.Generic.IAsyncEnumerable<T>":
@@ -221,6 +225,9 @@ public sealed class ContractAnalyzer
         return new MethodModel(method.Name, id, methodKind, resultType, parameters.ToImmutable(), hasCancellationToken, mainThread);
     }
 
+    private static bool IsNativeView(ITypeSymbol type) =>
+        type.WithNullableAnnotation(NullableAnnotation.NotAnnotated).ToDisplayString() == "Bindery.NativeView";
+
     private TypeRef? MapType(ITypeSymbol type, ISymbol owner, string where)
     {
         bool nullable = false;
@@ -231,6 +238,12 @@ public sealed class ContractAnalyzer
         }
         else if (type.IsReferenceType && type.NullableAnnotation == NullableAnnotation.Annotated)
             nullable = true;
+
+        if (IsNativeView(type))
+        {
+            _diagnostics.Error(Codes.UnsupportedType, $"{where}: NativeView is supported only as the direct non-null Task<NativeView> result of a [NativeService] method.", Loc(owner));
+            return null;
+        }
 
         TypeRef? Simple(TypeKind k) => new(k, nullable);
 

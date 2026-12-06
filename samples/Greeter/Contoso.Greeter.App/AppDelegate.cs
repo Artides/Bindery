@@ -52,8 +52,27 @@ public sealed class SceneDelegate : UIResponder, IUIWindowSceneDelegate
         var greeter = AppDelegate.Services.GetRequiredService<IGreeterService>();
         _ = Task.Run(async () =>
         {
-            bool ok = await SelfTests.RunAsync(greeter, AppDelegate.Services.DisposeAsync, SystemUrl.OpenAsync);
-            label.BeginInvokeOnMainThread(() => label.Text = ok ? "All self-tests passed" : "Self-tests FAILED (see console)");
+            bool ok = await SelfTests.RunAsync(greeter, AppDelegate.Services.DisposeAsync, SystemUrl.OpenAsync, async () =>
+            {
+                var result = await greeter.CreatePanelAsync();
+                InvokeOnMainThread(() =>
+                {
+                    var panel = (UILabel)result.View;
+                    if (panel.Text != "Created in Swift") throw new InvalidOperationException("Unexpected native panel");
+                    panel.Text = "Updated in C#";
+                    var host = label.Superview!;
+                    panel.Frame = host.Bounds;
+                    panel.AutoresizingMask = UIViewAutoresizing.All;
+                    host.AddSubview(panel);
+                    label.Hidden = true;
+                });
+            });
+            if (!ok) label.BeginInvokeOnMainThread(() =>
+            {
+                label.Text = "Self-tests FAILED (see console)";
+                label.Hidden = false;
+                label.Superview?.BringSubviewToFront(label);
+            });
             if (exitWhenDone) Environment.Exit(ok ? 0 : 1);
         });
     }
