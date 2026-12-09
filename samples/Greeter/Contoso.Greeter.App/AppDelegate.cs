@@ -7,9 +7,14 @@ namespace Contoso.Greeter.App;
 [Register("AppDelegate")]
 public sealed class AppDelegate : UIApplicationDelegate
 {
+    // The bridge starts before the container, as an app does to initialize a vendor SDK at launch.
+    // The self-test bursts 1,000 events at once: above the default 64, the oldest would be dropped (§4.3).
+    private static readonly BinderyHost s_host = BinderyHost.Start(o => o.EventBufferCapacity = 2048);
+
+    public static bool EarlyCalls { get; } = SelfTests.SynchronousCallsOnMainThread(s_host.GetGreeterService());
+
     public static ServiceProvider Services { get; } = new ServiceCollection()
-        // The self-test bursts 1,000 events at once: above the default 64, the oldest would be dropped (§4.3).
-        .AddBindery(o => o.EventBufferCapacity = 2048)
+        .AddBindery(s_host)
         .AddContosoGreeter()
         .AddManagedService<IGreeterHost, GreeterHost>()
         .BuildServiceProvider();
@@ -66,7 +71,7 @@ public sealed class SceneDelegate : UIResponder, IUIWindowSceneDelegate
                     host.AddSubview(panel);
                     label.Hidden = true;
                 });
-            });
+            }, AppDelegate.EarlyCalls);
             if (!ok) label.BeginInvokeOnMainThread(() =>
             {
                 label.Text = "Self-tests FAILED (see console)";

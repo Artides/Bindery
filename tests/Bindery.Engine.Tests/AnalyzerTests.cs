@@ -22,11 +22,25 @@ public class AnalyzerTests
         ExpectError(Codes.UnsupportedType, $"[NativeService(\"s\")] public interface IS {{ {member} }}");
 
     [Theory]
-    [InlineData("int Get();")]
-    [InlineData("void Do();")]
-    [InlineData("ValueTask DoAsync();")]
-    public void SynchronousMethodsAreBND1003(string member) =>
-        ExpectError(Codes.SynchronousMethod, $"[NativeService(\"s\")] public interface IS {{ {member} }}");
+    [InlineData("NativeService", "ValueTask DoAsync();")]
+    [InlineData("NativeService", "ValueTask<int> GetAsync();")]
+    [InlineData("ManagedService", "int Get();")]
+    [InlineData("ManagedService", "void Do();")]
+    public void UnsupportedSynchronousShapesAreBND1003(string kind, string member) =>
+        ExpectError(Codes.SynchronousMethod, $"[{kind}(\"s\")] public interface IS {{ {member} }}");
+
+    [Fact]
+    public void NativeMethodsReturningVoidOrAValueAreSynchronous()
+    {
+        var service = Contracts.Valid("[NativeService(\"s\")] public interface IS { void Do(int x); [MainThread] string? Get(); Task RunAsync(); }").Services.Single();
+        Assert.Equal([true, true, false], service.Methods.Select(m => m.Synchronous));
+        Assert.Equal([MethodKind.Void, MethodKind.Value, MethodKind.Void], service.Methods.Select(m => m.Kind));
+        Assert.True(service.Methods[1].MainThread);
+    }
+
+    [Fact]
+    public void SynchronousMethodsCannotBeCancelled() =>
+        ExpectError(Codes.SynchronousCancellation, "[NativeService(\"s\")] public interface IS { void Do(CancellationToken ct); }");
 
     [Fact]
     public void CancellationTokenMustBeLast() =>
@@ -71,7 +85,7 @@ public class AnalyzerTests
     [Fact]
     public void DiagnosticsCarrySourceLocations()
     {
-        var (_, bag) = Contracts.Analyze("[NativeService(\"s\")] public interface IS {\n  int Get();\n}");
+        var (_, bag) = Contracts.Analyze("[NativeService(\"s\")] public interface IS {\n  ValueTask GetAsync();\n}");
         var d = Assert.Single(bag.Items, d => d.Code == Codes.SynchronousMethod);
         Assert.Equal("/contracts/Contracts.cs", d.File);
         Assert.True(d.Line > 0);

@@ -26,8 +26,9 @@ internal sealed unsafe class AndroidTransport : IBinderyTransport
     {
         lock (s_gate)
         {
-            s_receiver = receiver;
-            if (s_initialized) return;
+            if (s_receiver is not null)
+                throw new InvalidOperationException("Bindery is already running in this process. Register the existing BinderyHost with services.AddBindery(host) instead of starting another bridge.");
+            if (s_initialized) { s_receiver = receiver; return; }
             var localClassRef = JniEnvironment.Types.FindClass(CoreClass);
             s_coreClassGlobalRef = localClassRef.NewGlobalRef();
             JniObjectReference.Dispose(ref localClassRef);
@@ -51,6 +52,7 @@ internal sealed unsafe class AndroidTransport : IBinderyTransport
 
             s_sendMethod = JniEnvironment.StaticMethods.GetStaticMethodID(s_coreClassGlobalRef, "send", "([B)V");
             s_initialized = true;
+            s_receiver = receiver;
         }
     }
 

@@ -4,7 +4,7 @@
 import Foundation
 
 enum EnvelopeType: String, Decodable {
-    case req, res, cancel, evt, end
+    case req, call, res, cancel, evt, end
 }
 
 struct EnvelopeError: Codable {

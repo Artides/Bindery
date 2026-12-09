@@ -32,14 +32,16 @@ internal sealed unsafe partial class AppleTransport : IBinderyTransport
     {
         lock (s_gate)
         {
-            s_receiver = receiver;
-            if (s_initialized) return;
+            if (s_receiver is not null)
+                throw new InvalidOperationException("Bindery is already running in this process. Register the existing BinderyHost with services.AddBindery(host) instead of starting another bridge.");
+            if (s_initialized) { s_receiver = receiver; return; }
             var host = new BndHost { AbiVersion = AbiVersion, OnMessage = &OnMessage };
             int rc = bnd_initialize(&host);
             if (rc != 0)
                 throw new BinderyProtocolException(rc == -1 ? BinderyErrorCodes.AbiMismatch : BinderyErrorCodes.BridgeInitialization,
                     $"bnd_initialize failed ({rc})");
             s_initialized = true;
+            s_receiver = receiver;
         }
     }
 

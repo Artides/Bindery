@@ -45,6 +45,20 @@ public interface IGreeterService
     /// <summary>Asks the host to validate the value, then doubles it; the host's typed error comes back through Swift.</summary>
     Task<int> CheckedDoubleAsync(int value);
 
+    // ---- synchronous methods: the handler is a plain function that runs on the calling thread
+
+    int AddNow(int a, int b);
+
+    /// <summary>The handler throws a typed BinderyError with this code.</summary>
+    void FailNow(string code, string message);
+
+    /// <summary>True only when the caller is on the main thread.</summary>
+    bool IsOnMainThreadNow();
+
+    /// <summary>Always true: from another thread the caller waits for the main thread.</summary>
+    [MainThread]
+    bool IsOnMainThreadSynchronized();
+
     // ---- threading and UI context
 
     [MainThread]

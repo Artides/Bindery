@@ -19,7 +19,8 @@ public sealed class BinderyMessenger : IDisposable
     private readonly IBinderyTransport _transport;
     private readonly ILogger _logger;
     private readonly BinderyOptions _options;
-    private readonly Dictionary<string, ManagedServiceDispatcher> _managedDispatchers;
+    private readonly ConcurrentDictionary<string, ManagedServiceDispatcher> _managedDispatchers = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _moduleNames = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<long, PendingCall> _pendingCalls = new();
     private readonly ConcurrentDictionary<long, CancellationTokenSource> _incomingCancellations = new();
     private long _nextRequestId;
@@ -35,21 +36,41 @@ public sealed class BinderyMessenger : IDisposable
         _transport = transport;
         _options = options;
         _logger = logger ?? NullLogger.Instance;
-        _managedDispatchers = new Dictionary<string, ManagedServiceDispatcher>(StringComparer.Ordinal);
+        AddManagedServices(managedServices);
+        _transport.Start(OnMessage);
+        try { AddModules(modules); }
+        catch { _transport.Stop(); throw; }
+        BinderyLifecycle.Attach(this);
+    }
+
+    /// <summary>Adds modules and managed services after construction. A module already registered is skipped.</summary>
+    internal void Attach(IEnumerable<IBinderyModule> modules, IEnumerable<ManagedServiceDispatcher> managedServices)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        AddManagedServices(managedServices);
+        AddModules(modules);
+    }
+
+    private void AddManagedServices(IEnumerable<ManagedServiceDispatcher> managedServices)
+    {
         foreach (var dispatcher in managedServices)
             if (!_managedDispatchers.TryAdd(dispatcher.ServiceId, dispatcher))
                 throw new BinderyProtocolException(BinderyErrorCodes.DuplicateService, $"managed service '{dispatcher.ServiceId}' is registered twice");
+    }
 
-        _transport.Start(OnMessage);
-        foreach (var module in modules)
-        {
-            int registrationStatus = module.Register();
-            if (registrationStatus == -1) throw new BinderyProtocolException(BinderyErrorCodes.AbiMismatch, $"module '{module.Name}' was generated for a different Bindery ABI version");
-            if (registrationStatus == -2) throw new BinderyProtocolException(BinderyErrorCodes.DuplicateService, $"module '{module.Name}' registers a Service ID that is already registered");
-            if (registrationStatus != 0) throw new BinderyProtocolException(BinderyErrorCodes.BridgeInitialization, $"module '{module.Name}' failed to register ({registrationStatus})");
-            _logger.LogDebug("Bindery module {Module} registered", module.Name);
-        }
-        BinderyLifecycle.Attach(this);
+    private void AddModules(IEnumerable<IBinderyModule> modules)
+    {
+        lock (_moduleNames)
+            foreach (var module in modules)
+            {
+                if (_moduleNames.Contains(module.Name)) continue;
+                int registrationStatus = module.Register();
+                if (registrationStatus == -1) throw new BinderyProtocolException(BinderyErrorCodes.AbiMismatch, $"module '{module.Name}' was generated for a different Bindery ABI version");
+                if (registrationStatus == -2) throw new BinderyProtocolException(BinderyErrorCodes.DuplicateService, $"module '{module.Name}' registers a Service ID that is already registered");
+                if (registrationStatus != 0) throw new BinderyProtocolException(BinderyErrorCodes.BridgeInitialization, $"module '{module.Name}' failed to register ({registrationStatus})");
+                _moduleNames.Add(module.Name);
+                _logger.LogDebug("Bindery module {Module} registered", module.Name);
+            }
     }
 
     // ---------------------------------------------------------------- outgoing requests
@@ -74,6 +95,34 @@ public sealed class BinderyMessenger : IDisposable
         var call = new PendingRequest<bool>(serviceId, methodId, null);
         SendRequest(call, writeArguments, cancellationToken);
         return call.Task;
+    }
+
+    // ---------------------------------------------------------------- synchronous calls
+
+    /// <summary>Runs a synchronous contract method: the native handler executes before this returns.</summary>
+    public T Invoke<T>(string serviceId, string methodId, PayloadWriter? writeArguments, PayloadReader<T> readResult) =>
+        CallInline(new PendingRequest<T>(serviceId, methodId, readResult), writeArguments);
+
+    /// <inheritdoc cref="Invoke{T}"/>
+    public void Invoke(string serviceId, string methodId, PayloadWriter? writeArguments) =>
+        CallInline(new PendingRequest<bool>(serviceId, methodId, null), writeArguments);
+
+    /// <summary>
+    /// The native core runs the handler on this thread (or, for <c>[MainThread]</c>, waits for the main thread)
+    /// and delivers the response from inside <c>Send</c>: nothing here waits on another .NET thread.
+    /// </summary>
+    private T CallInline<T>(PendingRequest<T> call, PayloadWriter? arguments)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        long id = Interlocked.Increment(ref _nextRequestId);
+        byte[] message = EnvelopeWriter.Call(id, call.Service, call.Method, arguments);
+        _pendingCalls[id] = call;
+        try { Send(message, id, "call"); }
+        finally { _pendingCalls.TryRemove(id, out _); }
+        if (!call.Task.IsCompleted)
+            throw new BinderyProtocolException(BinderyErrorCodes.SynchronousCallNotCompleted,
+                $"{call.Service}.{call.Method}: the native core returned without a response. Is the BinderyCore in the app older than Bindery?");
+        return call.Task.GetAwaiter().GetResult();
     }
 
     public async IAsyncEnumerable<T> StreamAsync<T>(string serviceId, string methodId, PayloadWriter? writeArguments, PayloadReader<T> readEvent,

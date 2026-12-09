@@ -243,6 +243,8 @@ public sealed class CSharpGenerator(ModuleModel module, TargetPlatform platform)
 
     private string ReturnType(MethodModel m) => m.Kind switch
     {
+        MethodKind.Void when m.Synchronous => "void",
+        MethodKind.Value when m.Synchronous => CSharpType(m.Result!),
         MethodKind.Void => "global::System.Threading.Tasks.Task",
         MethodKind.Value => $"global::System.Threading.Tasks.Task<{CSharpType(m.Result!)}>",
         _ => $"global::System.Collections.Generic.IAsyncEnumerable<{CSharpType(m.Result!)}>",
@@ -295,6 +297,12 @@ public sealed class CSharpGenerator(ModuleModel module, TargetPlatform platform)
             string ct = m.HasCancellationToken ? "cancellationToken" : "default";
             switch (m.Kind)
             {
+                case MethodKind.Void when m.Synchronous:
+                    cw.Line($"messenger.Invoke(ServiceId, \"{m.Id}\", {writer});");
+                    break;
+                case MethodKind.Value when m.Synchronous:
+                    cw.Line($"return messenger.Invoke<{CSharpType(m.Result!)}>(ServiceId, \"{m.Id}\", {writer}, static (ref global::System.Text.Json.Utf8JsonReader __r0) => {ReadValueExpression(m.Result!, "__r0")});");
+                    break;
                 case MethodKind.Void:
                     cw.Line($"return messenger.InvokeAsync(ServiceId, \"{m.Id}\", {writer}, {ct});");
                     break;
@@ -404,6 +412,24 @@ public sealed class CSharpGenerator(ModuleModel module, TargetPlatform platform)
             cw.Open($"internal sealed class {moduleClass} : global::Bindery.Runtime.IBinderyModule");
             cw.Line($"public string Name => \"{module.Prefix}\";");
             cw.Line($"public int Register() => global::Bindery.Platforms.AndroidModules.Register(\"{KotlinGenerator.RegistrationClass(module)}\");");
+            cw.Close();
+            cw.Close();
+            cw.Line();
+        }
+
+        if (module.NativeServices.Any())
+        {
+            cw.Open("namespace Bindery");
+            cw.Line("[global::System.CodeDom.Compiler.GeneratedCode(\"Bindery\", \"1\")]");
+            cw.Open($"public static class {module.ModuleName}HostExtensions");
+            foreach (var s in module.NativeServices)
+            {
+                string create = platform == TargetPlatform.None
+                    ? $"new global::{module.GeneratedNamespace}.{s.BaseName}Stub()"
+                    : $"new global::{module.GeneratedNamespace}.{s.BaseName}Proxy(host.Use(new global::{module.GeneratedNamespace}.{moduleClass}()))";
+                cw.Line($"/// <summary>The native service <c>{s.Id}</c>, usable before a container exists.</summary>");
+                cw.Line($"{(s.IsPublic ? "public" : "internal")} static global::{s.InterfaceFullName} Get{s.BaseName}(this global::Bindery.BinderyHost host) => {create};");
+            }
             cw.Close();
             cw.Close();
             cw.Line();

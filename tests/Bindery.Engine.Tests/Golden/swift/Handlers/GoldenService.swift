@@ -25,4 +25,16 @@ final class GoldenService: GoldenServiceProtocol {
     @MainActor func ask(question: String) async throws -> String? {
         throw BinderyError.notImplemented
     }
+
+    func mark(label: String) throws {
+        throw BinderyError.notImplemented
+    }
+
+    func describe(value: AllTypes) throws -> Nested {
+        throw BinderyError.notImplemented
+    }
+
+    @MainActor func measure(width: Int32) throws -> Int32 {
+        throw BinderyError.notImplemented
+    }
 }

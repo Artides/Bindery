@@ -70,6 +70,22 @@ public protocol BinderyServiceDispatcher: Sendable {
     func dispatch(_ call: BinderyCall) async throws -> BinderyReply
 }
 
+/// Adopted by the generated dispatcher of a service with synchronous methods.
+/// The core calls it on the thread that sent the request and answers before `bnd_send` returns.
+public protocol BinderySynchronousDispatcher {
+    func dispatchSynchronously(_ call: BinderyCall) throws -> BinderyReply
+}
+
+/// Synchronous access to the main thread for `[MainThread]` synchronous methods.
+public enum BinderyMainThread {
+    /// Runs `body` on the main thread and returns when it has finished: inline when already there,
+    /// otherwise through the main queue while the calling thread waits.
+    public static func sync<T: Sendable>(_ body: @MainActor () throws -> T) rethrows -> T {
+        if Thread.isMainThread { return try MainActor.assumeIsolated(body) }
+        return try DispatchQueue.main.sync { try MainActor.assumeIsolated(body) }
+    }
+}
+
 public final class BinderyCore: @unchecked Sendable {
     /// ABI of the C surface and of generated modules.
     public static let abiVersion: Int32 = 1
@@ -146,6 +162,7 @@ public final class BinderyCore: @unchecked Sendable {
         }
         switch header.t {
         case .req: startRequest(header, message)
+        case .call: runInline(header, message)
         case .cancel: cancelRequest(header.id)
         case .res, .end: completePending(header, message)
         case .evt: break // .NET services do not produce streams in the MVP
@@ -171,6 +188,29 @@ public final class BinderyCore: @unchecked Sendable {
                 await self.run(call, dispatcher)
                 self.lock.withLock { _ = self.running.removeValue(forKey: id) }
             }
+        }
+    }
+
+    /// A synchronous request: no task, no hop. The handler runs on the sender's thread and the response
+    /// leaves before `bnd_send` returns, so the sender never waits on another thread.
+    private func runInline(_ header: EnvelopeHeader, _ message: Data) {
+        let call = BinderyCall(id: header.id, service: header.svc ?? "", method: header.m ?? "", message: message)
+        guard let dispatcher = lock.withLock({ services[call.service] }) as? BinderySynchronousDispatcher else {
+            emit(EnvelopeWriter.status("res", id: call.id, status: "notImplemented"))
+            return
+        }
+        do {
+            switch try dispatcher.dispatchSynchronously(call) {
+            case .empty:
+                emit(EnvelopeWriter.ok(id: call.id, payload: nil))
+            case .value(let payload):
+                emit(EnvelopeWriter.ok(id: call.id, payload: payload))
+            default:
+                emit(EnvelopeWriter.status("res", id: call.id, status: "protocolError",
+                                           error: EnvelopeError(code: "BND9008", message: "\(call.service).\(call.method): a synchronous method returns a value or nothing")))
+            }
+        } catch {
+            emit(failure(error, call: call))
         }
     }
 

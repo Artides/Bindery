@@ -127,6 +127,16 @@ final class GreeterService: GreeterServiceProtocol, BinderyLifecycleObserver, @u
 
     // MARK: Threading and UI context
 
+    func addNow(a: Int32, b: Int32) throws -> Int32 { a + b }
+
+    func failNow(code: String, message: String) throws {
+        throw BinderyError(code: code, message: message, details: ["source": "swift"])
+    }
+
+    func isOnMainThreadNow() throws -> Bool { Thread.isMainThread }
+
+    @MainActor func isOnMainThreadSynchronized() throws -> Bool { Thread.isMainThread }
+
     @MainActor func isOnMainThread() async throws -> Bool {
         Thread.isMainThread
     }

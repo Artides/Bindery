@@ -45,6 +45,39 @@ namespace Bindery.Generated.ContosoGolden {
             };
             return messenger.InvokeAsync<string?>(ServiceId, "ask", __args, static (ref global::System.Text.Json.Utf8JsonReader __r0) => (__r0.TokenType == global::System.Text.Json.JsonTokenType.Null ? default(string?) : (string?)(global::Bindery.Runtime.BinderyJson.ReadString(ref __r0))), default);
         }
+
+        public void Mark(string label) {
+            global::Bindery.Runtime.PayloadWriter __args = __w =>
+            {
+                __w.WriteStartObject();
+                __w.WritePropertyName("label"u8);
+                __w.WriteStringValue(label);
+                __w.WriteEndObject();
+            };
+            messenger.Invoke(ServiceId, "mark", __args);
+        }
+
+        public global::Contoso.Golden.Nested Describe(global::Contoso.Golden.AllTypes value) {
+            global::Bindery.Runtime.PayloadWriter __args = __w =>
+            {
+                __w.WriteStartObject();
+                __w.WritePropertyName("value"u8);
+                BinderyCodec.Write_AllTypes(__w, value);
+                __w.WriteEndObject();
+            };
+            return messenger.Invoke<global::Contoso.Golden.Nested>(ServiceId, "describe", __args, static (ref global::System.Text.Json.Utf8JsonReader __r0) => BinderyCodec.Read_Nested(ref __r0));
+        }
+
+        public int Measure(int width) {
+            global::Bindery.Runtime.PayloadWriter __args = __w =>
+            {
+                __w.WriteStartObject();
+                __w.WritePropertyName("width"u8);
+                __w.WriteNumberValue(width);
+                __w.WriteEndObject();
+            };
+            return messenger.Invoke<int>(ServiceId, "measure", __args, static (ref global::System.Text.Json.Utf8JsonReader __r0) => global::Bindery.Runtime.BinderyJson.ReadInt32(ref __r0));
+        }
     }
 
     [global::System.CodeDom.Compiler.GeneratedCode("Bindery", "1")]

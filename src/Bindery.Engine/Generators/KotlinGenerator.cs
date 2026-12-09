@@ -221,6 +221,8 @@ public sealed class KotlinGenerator(ModuleModel module)
         string name = Id(method.Id);
         return method.Kind switch
         {
+            MethodKind.Void when method.Synchronous => $"fun {name}({parameters})",
+            MethodKind.Value when method.Synchronous => $"fun {name}({parameters}): {KotlinType(method.Result!)}",
             MethodKind.Void => $"suspend fun {name}({parameters})",
             MethodKind.Value => $"suspend fun {name}({parameters}): {KotlinType(method.Result!)}",
             _ => $"fun {name}({parameters}): Flow<{KotlinType(method.Result!)}>",
@@ -239,7 +241,9 @@ public sealed class KotlinGenerator(ModuleModel module)
             "dev.bindery.core.BinderyReply", "dev.bindery.core.BinderyServiceDispatcher", "org.json.JSONObject",
         };
         if (module.Services.Any(s => s.Methods.Any(m => m.Kind == MethodKind.Stream))) imports.Add("kotlinx.coroutines.flow.Flow");
-        if (module.NativeServices.Any(s => s.Methods.Any(m => m.MainThread)))
+        if (module.NativeServices.Any(s => s.SynchronousMethods.Any())) imports.Add("dev.bindery.core.BinderySynchronousDispatcher");
+        if (module.NativeServices.Any(s => s.SynchronousMethods.Any(m => m.MainThread))) imports.Add("dev.bindery.core.BinderyMainThread");
+        if (module.NativeServices.Any(s => s.AsynchronousMethods.Any(m => m.MainThread)))
             imports.AddRange(["kotlinx.coroutines.Dispatchers", "kotlinx.coroutines.withContext", "kotlinx.coroutines.flow.flowOn"]);
         EmitFileHeader(cw, imports);
 
@@ -255,11 +259,12 @@ public sealed class KotlinGenerator(ModuleModel module)
             cw.Close();
             cw.Line();
 
-            cw.Open($"internal class {s.BaseName}Dispatcher(private val handler: {ProtocolName(s)}) : BinderyServiceDispatcher");
+            bool hasSynchronous = s.SynchronousMethods.Any();
+            cw.Open($"internal class {s.BaseName}Dispatcher(private val handler: {ProtocolName(s)}) : BinderyServiceDispatcher{(hasSynchronous ? ", BinderySynchronousDispatcher" : "")}");
             cw.Open("override suspend fun dispatch(call: BinderyCall): BinderyReply");
-            if (s.Methods.Any(m => m.Parameters.Length > 0)) cw.Line("val args = call.arguments");
+            if (s.AsynchronousMethods.Any(m => m.Parameters.Length > 0)) cw.Line("val args = call.arguments");
             cw.Open("return when (call.method)");
-            foreach (var m in s.Methods)
+            foreach (var m in s.AsynchronousMethods)
             {
                 cw.Open($"\"{m.Id}\" ->");
                 foreach (var p in m.Parameters)
@@ -290,6 +295,7 @@ public sealed class KotlinGenerator(ModuleModel module)
             cw.Line("else -> throw BinderyError.notImplemented()");
             cw.Close();
             cw.Close();
+            if (hasSynchronous) EmitSynchronousDispatch(cw, s);
             cw.Close();
             cw.Line();
         }
@@ -318,6 +324,37 @@ public sealed class KotlinGenerator(ModuleModel module)
             cw.Line();
         }
         return cw.ToString();
+    }
+
+    /// <summary>Synchronous methods: plain calls on the sender's thread; <c>[MainThread]</c> ones through <c>BinderyMainThread.sync</c>.</summary>
+    private void EmitSynchronousDispatch(CodeWriter cw, ServiceModel s)
+    {
+        cw.Line();
+        cw.Open("override fun dispatchSynchronously(call: BinderyCall): BinderyReply");
+        if (s.SynchronousMethods.Any(m => m.Parameters.Length > 0)) cw.Line("val args = call.arguments");
+        cw.Open("return when (call.method)");
+        foreach (var m in s.SynchronousMethods)
+        {
+            cw.Open($"\"{m.Id}\" ->");
+            foreach (var p in m.Parameters)
+                cw.Line($"val a_{p.Name} = {DecodeJsonFieldExpression(p.Type, "args", p.Name, m.Id)}");
+            string invoke = $"handler.{Id(m.Id)}({string.Join(", ", m.Parameters.Select(p => "a_" + p.Name))})";
+            if (m.MainThread) invoke = $"BinderyMainThread.sync {{ {invoke} }}";
+            if (m.Kind == MethodKind.Void)
+            {
+                cw.Line(invoke);
+                cw.Line("BinderyReply.Empty");
+            }
+            else
+            {
+                cw.Line($"val result = {invoke}");
+                cw.Line($"BinderyReply.Value({EncodeJsonValueExpression(m.Result!, "result")})");
+            }
+            cw.Close();
+        }
+        cw.Line("else -> throw BinderyError.notImplemented()");
+        cw.Close();
+        cw.Close();
     }
 
     private string GenerateRegistration()

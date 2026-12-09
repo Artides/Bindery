@@ -27,18 +27,26 @@ public abstract record AndroidDependencyDecision(MavenComponent Component)
 
     /// <summary>Excluded on request (<c>packageMappings</c>: <c>ignore</c>).</summary>
     public sealed record Ignored(MavenComponent Component) : AndroidDependencyDecision(Component);
+
+    /// <summary>Reached only through components that NuGet packages provide: it comes with them, nothing is declared.</summary>
+    public sealed record Transitive(MavenComponent Component) : AndroidDependencyDecision(Component);
 }
 
 /// <summary>
-/// Android dependencies (§6.4): Gradle computes the transitive closure; each component becomes a PackageReference
-/// when .NET for Android knows a NuGet package that provides it (the map behind XA4242), otherwise an
-/// <c>AndroidMavenLibrary</c> with <c>Bind="false"</c>. Bindery keeps no map of its own: exceptions go to
+/// Android dependencies (§6.4), handled as .NET MAUI handles its own: Gradle computes the transitive closure, and
+/// only what the embedded artifacts depend on directly becomes a PackageReference, when .NET for Android knows a
+/// NuGet package that provides it (the map behind XA4242). A version is a minimum, and those packages declare their
+/// own dependencies: NuGet resolves the rest together with the app's packages. A component outside the map becomes
+/// an <c>AndroidMavenLibrary</c> with <c>Bind="false"</c>, unless it is reached only through mapped components:
+/// then their packages already contain it. Bindery keeps no map of its own: exceptions and versions go to
 /// <c>packageMappings</c> in <c>bindery.json</c>. The result is written to <c>native/android/Bindery.Dependencies.props</c>,
 /// committed, so the build needs neither Gradle resolution nor the network.
 /// </summary>
 public static class AndroidDependencies
 {
     public const string PropsFile = "Bindery.Dependencies.props";
+    private const string PackageItem = "_BinderyAndroidPackage";
+    private const string Central = "'$(ManagePackageVersionsCentrally)'";
     private const string MicrosoftPackagesUrl = "https://aka.ms/ms-nuget-packages";
 
     // ------------------------------------------------------------------ resolution
@@ -70,7 +78,9 @@ public static class AndroidDependencies
                     result.allComponents.forEach { c ->
                         val id = c.id
                         if (id is org.gradle.api.artifacts.component.ModuleComponentIdentifier) {
+                            // Constraints (a BOM's entries) are not dependencies: they only align versions.
                             val deps = c.dependencies.filterIsInstance<org.gradle.api.artifacts.result.ResolvedDependencyResult>()
+                                .filter { !it.isConstraint }
                                 .mapNotNull { (it.selected.id as? org.gradle.api.artifacts.component.ModuleComponentIdentifier)?.let { m -> "${m.group}:${m.module}" } }
                             // Internal API: the repository that served the component (Google, MavenRepo or a declared name).
                             val repo = try { (c as org.gradle.api.internal.artifacts.result.ResolvedComponentResultInternal).repositoryId ?: "" } catch (e: Throwable) { "" }
@@ -156,36 +166,57 @@ public static class AndroidDependencies
         return Path.Combine(home, ".cache", "dotnet-android", "MavenCacheDirectory");
     }
 
+    /// <summary>
+    /// One decision per component, in the order given. The closure is walked from the declared dependencies and from
+    /// the components nothing else depends on, without going past a component provided by a NuGet package: what the
+    /// walk does not reach comes with those packages. A component named in <c>packageMappings</c> is always decided.
+    /// </summary>
     public static IReadOnlyList<AndroidDependencyDecision> Decide(IReadOnlyList<MavenComponent> components, BinderyConfig config,
         IReadOnlyDictionary<string, string> microsoftPackages, Func<string, string, string?> nugetVersion)
     {
-        var decisions = new List<AndroidDependencyDecision>();
-        foreach (var c in components)
+        var byId = components.GroupBy(c => c.Id, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+        var dependedOn = components.SelectMany(c => c.Dependencies).ToHashSet(StringComparer.Ordinal);
+        var declared = config.Android.Dependencies.Select(d => d.Coordinate[..d.Coordinate.LastIndexOf(':')]).ToHashSet(StringComparer.Ordinal);
+        var pending = new Queue<MavenComponent>(components.Where(c => declared.Contains(c.Id) || !dependedOn.Contains(c.Id)));
+        var reached = new HashSet<string>(StringComparer.Ordinal);
+        while (pending.TryDequeue(out var c))
         {
-            if (config.Android.PackageMappings.TryGetValue(c.Id, out var mapping))
-            {
-                if (mapping.Equals("ignore", StringComparison.OrdinalIgnoreCase)) { decisions.Add(new AndroidDependencyDecision.Ignored(c)); continue; }
-                if (mapping.Equals("maven", StringComparison.OrdinalIgnoreCase)) { decisions.Add(new AndroidDependencyDecision.Maven(c)); continue; }
-                var parts = mapping.Split('/', 2);
-                string version = parts.Length == 2 ? parts[1] : nugetVersion(parts[0], c.Version) ?? throw new InvalidDataException($"no version of NuGet package {parts[0]} found for {c}");
-                decisions.Add(new AndroidDependencyDecision.NuGet(c, parts[0], version));
-                continue;
-            }
-            if (microsoftPackages.TryGetValue(c.Id, out var packageId))
-            {
-                string version = nugetVersion(packageId, c.Version)
-                    ?? throw new InvalidDataException($"{c} maps to NuGet package {packageId}, but no version of it was found");
-                decisions.Add(new AndroidDependencyDecision.NuGet(c, packageId, version));
-            }
-            else decisions.Add(new AndroidDependencyDecision.Maven(c));
+            if (!reached.Add(c.Id) || IsPackage(c)) continue; // the package brings its own content
+            foreach (var id in c.Dependencies)
+                if (byId.TryGetValue(id, out var dependency)) pending.Enqueue(dependency);
         }
-        return decisions;
+        return [.. components.Select(c => reached.Contains(c.Id) || config.Android.PackageMappings.ContainsKey(c.Id)
+            ? DecideOne(c, config, microsoftPackages, nugetVersion)
+            : new AndroidDependencyDecision.Transitive(c))];
+
+        bool IsPackage(MavenComponent c) => config.Android.PackageMappings.TryGetValue(c.Id, out var mapping)
+            ? !mapping.Equals("ignore", StringComparison.OrdinalIgnoreCase) && !mapping.Equals("maven", StringComparison.OrdinalIgnoreCase)
+            : microsoftPackages.ContainsKey(c.Id);
+    }
+
+    private static AndroidDependencyDecision DecideOne(MavenComponent c, BinderyConfig config,
+        IReadOnlyDictionary<string, string> microsoftPackages, Func<string, string, string?> nugetVersion)
+    {
+        if (config.Android.PackageMappings.TryGetValue(c.Id, out var mapping))
+        {
+            if (mapping.Equals("ignore", StringComparison.OrdinalIgnoreCase)) return new AndroidDependencyDecision.Ignored(c);
+            if (mapping.Equals("maven", StringComparison.OrdinalIgnoreCase)) return new AndroidDependencyDecision.Maven(c);
+            var parts = mapping.Split('/', 2);
+            string pinned = parts.Length == 2 ? parts[1] : nugetVersion(parts[0], c.Version) ?? throw new InvalidDataException($"no version of NuGet package {parts[0]} found for {c}");
+            return new AndroidDependencyDecision.NuGet(c, parts[0], pinned);
+        }
+        if (!microsoftPackages.TryGetValue(c.Id, out var packageId)) return new AndroidDependencyDecision.Maven(c);
+        string version = nugetVersion(packageId, c.Version)
+            ?? throw new InvalidDataException($"{c} maps to NuGet package {packageId}, but no version of it was found");
+        return new AndroidDependencyDecision.NuGet(c, packageId, version);
     }
 
     /// <summary>
     /// The NuGet version for a Java version: the highest stable version with the same major version, else the
-    /// highest stable one. A Maven dependency means "this version or later", and old revisions of the AndroidX
-    /// packages target the retired MonoAndroid framework (NU1703), so the newest compatible one is the safe choice.
+    /// highest stable one. The binding packages of one release require each other at exact versions, and later
+    /// revisions of an old release are rebuilt against newer dependencies: the newest are the ones consistent with
+    /// each other. An app whose packages stay on an older release (MAUI does) sets the versions it shares in
+    /// <c>packageMappings</c>.
     /// </summary>
     public static string? PickVersion(IEnumerable<string> available, string javaVersion)
     {
@@ -254,14 +285,26 @@ public static class AndroidDependencies
         var sb = new StringBuilder();
         sb.Append("<Project>\n");
         sb.Append("  <!--\n    Written by 'bindery add android' from bindery.json (§6.4). Do not edit: change bindery.json and run\n");
-        sb.Append("    'bindery add android' again. NuGet packages provide what .NET for Android maps (XA4242); the rest\n");
-        sb.Append("    travels in this package as AndroidMavenLibrary or AndroidLibrary, without bindings.\n  -->\n");
+        sb.Append("    'bindery add android' again. The NuGet packages are what the embedded artifacts depend on directly, at a\n");
+        sb.Append("    minimum version; they bring their own dependencies. A solution with central package management sets its\n");
+        sb.Append("    own versions in Directory.Packages.props. The rest travels in this package as AndroidMavenLibrary or\n");
+        sb.Append("    AndroidLibrary, without bindings.\n  -->\n");
         sb.Append("  <ItemGroup Condition=\"$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'\">\n");
+        bool packages = false;
         foreach (var d in decisions.OfType<AndroidDependencyDecision.NuGet>().GroupBy(d => d.PackageId, StringComparer.OrdinalIgnoreCase).OrderBy(g => g.Key, StringComparer.Ordinal))
         {
             var top = d.MaxBy(x => Numbers(x.PackageVersion), PartsComparer.Instance)!;
             sb.Append($"    <!-- {Escape(string.Join(", ", d.Select(x => x.Component.ToString()).Distinct())).Replace("--", "- -")} -->\n");
-            sb.Append($"    <PackageReference Include=\"{Escape(top.PackageId)}\" Version=\"{Escape(top.PackageVersion)}\" />\n");
+            sb.Append($"    <{PackageItem} Include=\"{Escape(top.PackageId)}\" Version=\"{Escape(top.PackageVersion)}\" />\n");
+            packages = true;
+        }
+        if (packages)
+        {
+            // With central package management a PackageReference carries no version (NU1008): the versions above
+            // become PackageVersion items, only for the packages the solution's Directory.Packages.props does not set.
+            sb.Append($"    <PackageReference Include=\"@({PackageItem})\" Condition=\"{Central} != 'true'\" />\n");
+            sb.Append($"    <PackageReference Include=\"@({PackageItem}->'%(Identity)')\" Version=\"\" Condition=\"{Central} == 'true'\" />\n");
+            sb.Append($"    <PackageVersion Include=\"@({PackageItem})\" Exclude=\"@(PackageVersion)\" Condition=\"{Central} == 'true'\" />\n");
         }
         foreach (var d in decisions.OfType<AndroidDependencyDecision.Maven>().OrderBy(d => d.Component.Id, StringComparer.Ordinal))
         {

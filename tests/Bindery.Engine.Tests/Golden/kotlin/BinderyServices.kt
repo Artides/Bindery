@@ -8,8 +8,10 @@ import dev.bindery.core.BinderyCall
 import dev.bindery.core.BinderyCore
 import dev.bindery.core.BinderyError
 import dev.bindery.core.BinderyJson
+import dev.bindery.core.BinderyMainThread
 import dev.bindery.core.BinderyReply
 import dev.bindery.core.BinderyServiceDispatcher
+import dev.bindery.core.BinderySynchronousDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
@@ -23,9 +25,13 @@ public interface GoldenServiceProtocol {
     fun count(to: Int): Flow<Int>
     /** Runs on the main thread (`[MainThread]` in the contract). */
     suspend fun ask(question: String): String?
+    fun mark(label: String)
+    fun describe(value: AllTypes): Nested
+    /** Runs on the main thread (`[MainThread]` in the contract). */
+    fun measure(width: Int): Int
 }
 
-internal class GoldenServiceDispatcher(private val handler: GoldenServiceProtocol) : BinderyServiceDispatcher {
+internal class GoldenServiceDispatcher(private val handler: GoldenServiceProtocol) : BinderyServiceDispatcher, BinderySynchronousDispatcher {
     override suspend fun dispatch(call: BinderyCall): BinderyReply {
         val args = call.arguments
         return when (call.method) {
@@ -46,6 +52,28 @@ internal class GoldenServiceDispatcher(private val handler: GoldenServiceProtoco
                 val a_question = BinderyJson.string(BinderyJson.field(args, "question", "ask"))
                 val result = withContext(Dispatchers.Main.immediate) { handler.ask(a_question) }
                 BinderyReply.Value(BinderyJson.writeNullable(result) { v1 -> v1 })
+            }
+            else -> throw BinderyError.notImplemented()
+        }
+    }
+
+    override fun dispatchSynchronously(call: BinderyCall): BinderyReply {
+        val args = call.arguments
+        return when (call.method) {
+            "mark" -> {
+                val a_label = BinderyJson.string(BinderyJson.field(args, "label", "mark"))
+                handler.mark(a_label)
+                BinderyReply.Empty
+            }
+            "describe" -> {
+                val a_value = BinderyCodec.readAllTypes(BinderyJson.field(args, "value", "describe"))
+                val result = handler.describe(a_value)
+                BinderyReply.Value(BinderyCodec.writeNested(result))
+            }
+            "measure" -> {
+                val a_width = BinderyJson.int(BinderyJson.field(args, "width", "measure"))
+                val result = BinderyMainThread.sync { handler.measure(a_width) }
+                BinderyReply.Value(result)
             }
             else -> throw BinderyError.notImplemented()
         }

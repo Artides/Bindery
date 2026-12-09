@@ -32,6 +32,7 @@ public static class Codes
     public const string FlagsEnum = "BND1013";
     public const string DuplicateTypeName = "BND1014";
     public const string CompilationError = "BND1015";
+    public const string SynchronousCancellation = "BND1016";
 
     // BND2xxx — generators
     public const string GeneratorFailure = "BND2001";

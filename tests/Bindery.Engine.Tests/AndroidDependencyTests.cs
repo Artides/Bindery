@@ -28,10 +28,10 @@ public sealed class AndroidDependencyTests : IDisposable
         return path;
     }
 
-    private static MavenComponent C(string id, string version, string repo = "MavenRepo")
+    private static MavenComponent C(string id, string version, string repo = "MavenRepo", params string[] dependencies)
     {
         var p = id.Split(':');
-        return new MavenComponent(p[0], p[1], version, repo, []);
+        return new MavenComponent(p[0], p[1], version, repo, dependencies);
     }
 
     [Fact]
@@ -68,7 +68,7 @@ public sealed class AndroidDependencyTests : IDisposable
         Assert.NotEqual(0, AddCommand.Run(CliOptions.Parse(["android", "--project", Project(), "--maven", coordinate], "--maven", "--aar", "--jar", "--repository")));
 
     [Theory]
-    // The highest stable version with the same major: old revisions target MonoAndroid (NU1703).
+    // The highest stable version with the same major: the binding packages are consistent only at their newest.
     [InlineData("1.1.0", "1.1.0.9,1.9.0,1.11.0,2.0.0,1.12.0-rc1", "1.11.0")]
     [InlineData("2.0.1", "2.0.1.5,2.0.1.30", "2.0.1.30")]
     // No package with the same major: the highest stable one.
@@ -76,6 +76,40 @@ public sealed class AndroidDependencyTests : IDisposable
     [InlineData("1.0", "1.0.0-preview1", null)]
     public void PickVersionPrefersTheNewestCompatibleStableVersion(string java, string available, string? expected) =>
         Assert.Equal(expected, AndroidDependencies.PickVersion(available.Split(','), java));
+
+    [Fact]
+    public void DecideReferencesOnlyWhatTheEmbeddedArtifactsDependOnDirectly()
+    {
+        var config = new BinderyConfig();
+        config.Android.Dependencies.Add(new BinderyConfig.MavenDependency { Coordinate = "com.vendor:sdk:1.0" });
+        config.Android.PackageMappings["androidx.collection:collection"] = "Xamarin.AndroidX.Collection/1.6.0.1";
+        var map = new Dictionary<string, string>
+        {
+            ["androidx.core:core"] = "Xamarin.AndroidX.Core",
+            ["androidx.annotation:annotation"] = "Xamarin.AndroidX.Annotation",
+            ["androidx.collection:collection"] = "Xamarin.AndroidX.Collection",
+        };
+        var components = new[]
+        {
+            C("com.vendor:sdk", "1.0", "MavenRepo", "com.vendor:internal", "androidx.core:core"),
+            C("com.vendor:internal", "1.0", "MavenRepo", "com.vendor:util-jvm"),
+            C("com.vendor:util-jvm", "1.0"),
+            C("androidx.core:core", "1.13.1", "Google", "androidx.annotation:annotation", "androidx.collection:collection"),
+            C("androidx.annotation:annotation", "1.8.0", "Google", "androidx.annotation:annotation-jvm"),
+            C("androidx.annotation:annotation-jvm", "1.8.0", "Google"),
+            C("androidx.collection:collection", "1.4.0", "Google"),
+        };
+        var asked = new List<string>();
+        var decisions = AndroidDependencies.Decide(components, config, map, (id, java) => { asked.Add(id); return java; });
+
+        // Core is a direct dependency of the SDK; Annotation comes with it; Collection too, but it is named in packageMappings.
+        Assert.Equal(["Maven", "Maven", "Maven", "NuGet", "Transitive", "Transitive", "NuGet"], decisions.Select(d => d.GetType().Name));
+        Assert.Equal(["Xamarin.AndroidX.Core"], asked);
+        string props = AndroidDependencies.Props(config, decisions);
+        Assert.Equal(2, props.Split('\n').Count(l => l.Contains("<_BinderyAndroidPackage Include")));
+        Assert.Contains("""<_BinderyAndroidPackage Include="Xamarin.AndroidX.Collection" Version="1.6.0.1" />""", props);
+        Assert.DoesNotContain("Xamarin.AndroidX.Annotation", props);
+    }
 
     [Fact]
     public void DecideMapsKnownComponentsToNuGetAndHonoursPackageMappings()
@@ -130,9 +164,13 @@ public sealed class AndroidDependencyTests : IDisposable
         };
         string props = AndroidDependencies.Props(config, decisions);
 
-        // One PackageReference per package, at the highest version any component needs.
-        Assert.Single(props.Split('\n'), l => l.Contains("<PackageReference"));
-        Assert.Contains("""<PackageReference Include="Xamarin.AndroidX.Core" Version="1.16.0.1" />""", props);
+        // One package item per package, at the highest version any component needs.
+        Assert.Single(props.Split('\n'), l => l.Contains("<_BinderyAndroidPackage Include"));
+        Assert.Contains("""<_BinderyAndroidPackage Include="Xamarin.AndroidX.Core" Version="1.16.0.1" />""", props);
+        // With central package management the references carry no version and the solution's versions win.
+        Assert.Contains("""<PackageReference Include="@(_BinderyAndroidPackage)" Condition="'$(ManagePackageVersionsCentrally)' != 'true'" />""", props);
+        Assert.Contains("""<PackageReference Include="@(_BinderyAndroidPackage->'%(Identity)')" Version="" Condition="'$(ManagePackageVersionsCentrally)' == 'true'" />""", props);
+        Assert.Contains("""<PackageVersion Include="@(_BinderyAndroidPackage)" Exclude="@(PackageVersion)" Condition="'$(ManagePackageVersionsCentrally)' == 'true'" />""", props);
         Assert.Contains("""<AndroidMavenLibrary Include="io.noties.markwon:core" Version="4.6.2" Bind="false" Pack="true" Visible="false" />""", props);
         Assert.Contains("""<AndroidMavenLibrary Include="androidx.tracing:tracing" Version="1.0.0" Repository="Google" Bind="false" Pack="true" Visible="false" />""", props);
         Assert.Contains("""Repository="https://maven.example.com/r?a&amp;b" """, props);

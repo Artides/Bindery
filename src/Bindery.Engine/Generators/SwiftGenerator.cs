@@ -165,6 +165,8 @@ public sealed class SwiftGenerator(ModuleModel module)
         string name = Id(method.Id);
         return method.Kind switch
         {
+            MethodKind.Void when method.Synchronous => $"func {name}({parameters}) throws",
+            MethodKind.Value when method.Synchronous => $"func {name}({parameters}) throws -> {SwiftType(method.Result!)}",
             MethodKind.Void => $"func {name}({parameters}) async throws",
             MethodKind.Value => $"func {name}({parameters}) async throws -> {SwiftType(method.Result!)}",
             _ => $"func {name}({parameters}) -> AsyncThrowingStream<{SwiftType(method.Result!)}, Error>",
@@ -203,7 +205,7 @@ public sealed class SwiftGenerator(ModuleModel module)
             cw.Line();
             cw.Open("func dispatch(_ call: BinderyCall) async throws -> BinderyReply");
             cw.Line("switch call.method {");
-            foreach (var m in s.Methods)
+            foreach (var m in s.AsynchronousMethods)
             {
                 cw.Line($"case \"{m.Id}\":");
                 cw.Indent();
@@ -236,6 +238,7 @@ public sealed class SwiftGenerator(ModuleModel module)
             cw.Close();
             cw.Close();
             cw.Line();
+            if (s.SynchronousMethods.Any()) EmitSynchronousDispatcher(cw, s);
         }
 
         foreach (var s in module.ManagedServices)
@@ -264,6 +267,40 @@ public sealed class SwiftGenerator(ModuleModel module)
             cw.Line();
         }
         return cw.ToString();
+    }
+
+    /// <summary>Synchronous methods: plain calls on the sender's thread; <c>[MainThread]</c> ones through <c>BinderyMainThread.sync</c>.</summary>
+    private void EmitSynchronousDispatcher(CodeWriter cw, ServiceModel s)
+    {
+        cw.Open($"extension {s.BaseName}Dispatcher: BinderySynchronousDispatcher");
+        cw.Open("func dispatchSynchronously(_ call: BinderyCall) throws -> BinderyReply");
+        cw.Line("switch call.method {");
+        foreach (var m in s.SynchronousMethods)
+        {
+            cw.Line($"case \"{m.Id}\":");
+            cw.Indent();
+            if (m.Parameters.Length > 0) cw.Line($"let args = try call.arguments({ArgumentStructName(s, m)}.self)");
+            string callArgs = string.Join(", ", m.Parameters.Select(p => $"{Id(p.Name)}: args.{p.Name}"));
+            string invoke = $"try handler.{Id(m.Id)}({callArgs})";
+            if (m.MainThread) invoke = $"try BinderyMainThread.sync {{ {invoke} }}";
+            if (m.Kind == MethodKind.Void)
+            {
+                cw.Line(invoke);
+                cw.Line("return .empty");
+            }
+            else
+            {
+                cw.Line($"let result = {invoke}");
+                cw.Line($"return try .encode({EncodeWireValueExpression(m.Result!, "result")})");
+            }
+            cw.Outdent();
+        }
+        cw.Line("default:");
+        cw.Line("    throw BinderyError.notImplemented");
+        cw.Line("}");
+        cw.Close();
+        cw.Close();
+        cw.Line();
     }
 
     private string GenerateRegistration()

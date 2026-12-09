@@ -135,13 +135,16 @@ public static class AddCommand
             if (Directory.Exists(work)) Directory.Delete(work, recursive: true);
         }
 
-        foreach (var d in decisions)
+        foreach (var d in decisions.Where(d => d is not AndroidDependencyDecision.Transitive || o.Verbose))
             Console.WriteLine(d switch
             {
                 AndroidDependencyDecision.NuGet n => $"  {n.Component,-60} → NuGet {n.PackageId} {n.PackageVersion}",
                 AndroidDependencyDecision.Maven m => $"  {m.Component,-60} → embedded (AndroidMavenLibrary{(m.Component.Repository == "Google" ? ", Google" : "")})",
+                AndroidDependencyDecision.Transitive => $"  {d.Component,-60} → comes with the NuGet packages above",
                 _ => $"  {d.Component,-60} → ignored (packageMappings)",
             });
+        if (decisions.Count(d => d is AndroidDependencyDecision.Transitive) is > 0 and var transitive && !o.Verbose)
+            Console.WriteLine($"  {transitive} more components come with those NuGet packages (--verbose lists them)");
         foreach (var lib in config.Android.Libraries)
             Console.WriteLine($"  {"native/android/" + lib.Path,-60} → embedded (AndroidLibrary)");
 

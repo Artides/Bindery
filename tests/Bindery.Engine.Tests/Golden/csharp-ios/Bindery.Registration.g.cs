@@ -14,6 +14,14 @@ namespace Bindery.Generated.ContosoGolden {
     }
 }
 
+namespace Bindery {
+    [global::System.CodeDom.Compiler.GeneratedCode("Bindery", "1")]
+    public static class ContosoGoldenHostExtensions {
+        /// <summary>The native service <c>contoso.golden/golden</c>, usable before a container exists.</summary>
+        public static global::Contoso.Golden.IGoldenService GetGoldenService(this global::Bindery.BinderyHost host) => new global::Bindery.Generated.ContosoGolden.GoldenServiceProxy(host.Use(new global::Bindery.Generated.ContosoGolden.ContosoGoldenModule()));
+    }
+}
+
 namespace Microsoft.Extensions.DependencyInjection {
     [global::System.CodeDom.Compiler.GeneratedCode("Bindery", "1")]
     public static class ContosoGoldenServiceCollectionExtensions {

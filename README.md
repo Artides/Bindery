@@ -18,7 +18,7 @@ Use the same version of the `dotnet-bindery` tool and the `Bindery` NuGet packag
 ./samples/PackageConsumer/pack.sh
 BINDERY_FEED="$PWD/artifacts/packages"
 
-dotnet tool install --global dotnet-bindery --version 0.1.1 \
+dotnet tool install --global dotnet-bindery --version 0.2.0 \
   --source "$BINDERY_FEED"
 export PATH="$PATH:$HOME/.dotnet/tools"
 
@@ -53,7 +53,7 @@ bindery init
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Bindery" Version="0.1.1" />
+    <PackageReference Include="Bindery" Version="0.2.0" />
   </ItemGroup>
 </Project>
 ```
@@ -90,6 +90,17 @@ public sealed record BatteryState(double Level, ChargeStatus Status, DateTime Re
 
 Use `Task` or `Task<T>` for one-shot calls and `IAsyncEnumerable<T>` for streams. A final `CancellationToken` lets the caller cancel work on the native side. Mark UI methods with `[MainThread]` to run their native handlers on the platform's main thread.
 
+A method that returns `void` or a plain value is synchronous. Its native handler is an ordinary Swift or Kotlin function that runs on the calling thread and has finished when the call returns, so it suits vendor SDK calls that are themselves synchronous and quick, such as initialization or tracking.
+
+```csharp
+[MainThread]
+void Start(SdkOptions options);   // inline on the main thread; from another thread the caller waits for it
+
+void Track(string name);          // on the calling thread
+```
+
+A synchronous handler blocks its caller, so keep long work in `Task` methods. A synchronous `[MainThread]` call made from a background thread waits for the main thread: do not make it while the main thread is waiting for that thread.
+
 ## 4. Add native SDK dependencies with `bindery add`
 
 The battery example uses platform APIs directly, so you can continue to generation. When your own handlers need a vendor SDK, run the appropriate commands from your integration project. Replace the illustrative local file paths with paths to your SDK files.
@@ -114,7 +125,7 @@ After the first successful `bindery add android`, add this directly inside the i
 <Import Project="native/android/Bindery.Dependencies.props" />
 ```
 
-Use `--dry-run` to preview changes. For a private Maven feed, configure a named entry in `android.repositories` in `bindery.json` and pass `--repository <name>`. Use `android.packageMappings` to override how a Maven component maps to a NuGet package, stays a Maven artifact (`maven`), or is skipped (`ignore`). Use `--no-redistribute` for an XCFramework, Maven artifact, AAR, or JAR that should be used at build time without being included in your package.
+Use `--dry-run` to preview changes. For a private Maven feed, configure a named entry in `android.repositories` in `bindery.json` and pass `--repository <name>`. Use `android.packageMappings` to override how a Maven component maps to a NuGet package, stays a Maven artifact (`maven`), or is skipped (`ignore`). Use `--no-redistribute` for an XCFramework, Maven artifact, AAR, or JAR that should be used at build time without being included in your package. In a solution that uses Central Package Management the generated references carry no version: `Directory.Packages.props` decides, and the generated versions apply only to packages it does not list.
 
 The [Greeter integration](samples/Greeter/Contoso.Greeter) shows both platforms' dependency configuration and the generated Android import.
 
@@ -163,6 +174,16 @@ using Microsoft.Extensions.DependencyInjection;
 builder.UseMauiApp<App>().UseBinderyLifecycle();
 builder.Services.AddBindery().AddAcmeDevice();
 ```
+
+To call a native service before the container exists, for example to start a vendor SDK at launch, start the bridge yourself and hand it to the container afterwards. Each module generates a `Get…` extension per service.
+
+```csharp
+var host = BinderyHost.Start();
+host.GetBatteryService();                    // usable now
+builder.Services.AddBindery(host).AddAcmeDevice();
+```
+
+Only one bridge can run in a process. The container that receives the host owns it and stops it when disposed.
 
 Inject `IBatteryService` into a page or view model and call `await battery.GetStateAsync()`. To watch updates, iterate over `battery.WatchAsync(2000, cancellationToken)` with `await foreach`. Cancel the token when the view goes away.
 

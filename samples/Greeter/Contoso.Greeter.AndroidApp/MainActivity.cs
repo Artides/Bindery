@@ -13,9 +13,14 @@ namespace Contoso.Greeter.AndroidApp;
 [IntentFilter([Intent.ActionView], Categories = [Intent.CategoryDefault, Intent.CategoryBrowsable], DataScheme = "greeter")]
 public sealed class MainActivity : Activity
 {
+    // The bridge starts before the container, as an app does to initialize a vendor SDK at launch.
+    // The self-test bursts 1,000 events at once: above the default 64, the oldest would be dropped (§4.3).
+    private static readonly BinderyHost s_host = BinderyHost.Start(o => o.EventBufferCapacity = 2048);
+
+    private static readonly bool s_earlyCalls = SelfTests.SynchronousCallsOnMainThread(s_host.GetGreeterService());
+
     private static readonly ServiceProvider s_services = new ServiceCollection()
-        // The self-test bursts 1,000 events at once: above the default 64, the oldest would be dropped (§4.3).
-        .AddBindery(o => o.EventBufferCapacity = 2048)
+        .AddBindery(s_host)
         .AddContosoGreeter()
         .AddManagedService<IGreeterHost, GreeterHost>()
         .BuildServiceProvider();
@@ -51,7 +56,7 @@ public sealed class MainActivity : Activity
                     catch (Exception ex) { displayed.SetException(ex); }
                 });
                 await displayed.Task;
-            });
+            }, s_earlyCalls);
             RunOnUiThread(() => label.Text = ok ? "All self-tests passed" : "Self-tests FAILED (see logcat)");
         });
     }

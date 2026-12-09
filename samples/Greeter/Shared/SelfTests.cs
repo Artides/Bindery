@@ -13,7 +13,7 @@ public static class SelfTests
 
     /// <param name="disposeContainer">Disposes the DI container: the last check, it ends the Bindery session.</param>
     /// <param name="openSystemUrl">Opens a URL through the OS, so that it comes back through the host's lifecycle hook.</param>
-    public static async Task<bool> RunAsync(IGreeterService greeter, Func<ValueTask> disposeContainer, Func<string, Task>? openSystemUrl = null, Func<Task>? showNativePanel = null)
+    public static async Task<bool> RunAsync(IGreeterService greeter, Func<ValueTask> disposeContainer, Func<string, Task>? openSystemUrl = null, Func<Task>? showNativePanel = null, bool? mainThreadCallsBeforeContainer = null)
     {
         var tests = new (string Name, Func<Task> Body)[]
         {
@@ -112,6 +112,19 @@ public static class SelfTests
                 Expect(ex.Code == "negative" && ex.Details.GetValueOrDefault("value") == "-1", $"{ex.Code}: {ex.Message}");
                 var parallel = await Task.WhenAll(Enumerable.Range(0, 50).Select(i => greeter.CheckedDoubleAsync(i)));
                 Expect(parallel.SequenceEqual(Enumerable.Range(0, 50).Select(i => i * 2)), "parallel reverse calls");
+            }),
+            ("synchronous", () =>
+            {
+                Expect(greeter.AddNow(2, 3) == 5, "sum");
+                try { greeter.FailNow("quota", "Too many"); Expect(false, "FailNow returned"); }
+                catch (NativeServiceException ex) { Expect(ex.Code == "quota" && ex.Message == "Too many", $"{ex.Code}: {ex.Message}"); }
+                Expect(!greeter.IsOnMainThreadNow(), "a synchronous handler left the calling thread");
+                Expect(greeter.IsOnMainThreadSynchronized(), "[MainThread] synchronous method ran off the main thread");
+                var sums = new int[200];
+                Parallel.For(0, sums.Length, i => sums[i] = greeter.AddNow(i, i));
+                Expect(sums.Select((sum, i) => sum == 2 * i).All(same => same), "concurrent synchronous calls");
+                Expect(mainThreadCallsBeforeContainer ?? true, "synchronous calls from the main thread, before the container existed");
+                return Task.CompletedTask;
             }),
             ("main-thread", async () =>
             {
@@ -249,6 +262,10 @@ public static class SelfTests
             if (await condition()) return true;
         return false;
     }
+
+    /// <summary>Call on the main thread: synchronous handlers run inline there, <c>[MainThread]</c> or not.</summary>
+    public static bool SynchronousCallsOnMainThread(IGreeterService greeter) =>
+        greeter.IsOnMainThreadNow() && greeter.IsOnMainThreadSynchronized() && greeter.AddNow(2, 3) == 5;
 
     private static void Expect(bool condition, string what)
     {

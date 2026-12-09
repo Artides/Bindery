@@ -26,6 +26,9 @@ public class GoldenTests
             Task PingAsync();
             IAsyncEnumerable<int> CountAsync(int to, CancellationToken cancellationToken);
             [MainThread] Task<string?> AskAsync(string question);
+            void Mark(string label);
+            Nested Describe(AllTypes value);
+            [MainThread] int Measure(int width);
         }
         [ManagedService("host")]
         public interface IHostService

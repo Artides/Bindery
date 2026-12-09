@@ -26,6 +26,8 @@ public static class BinderyErrorCodes
     public const string BridgeInitialization = "BND9006";
     /// <summary>Android: the process died while an external activity was in front; its result is lost (R11). Logged natively.</summary>
     public const string ActivityResultLost = "BND9007";
+    /// <summary>A synchronous call returned from the native core without its response.</summary>
+    public const string SynchronousCallNotCompleted = "BND9008";
 }
 
 /// <summary>
@@ -173,9 +175,16 @@ internal static class EnvelopeWriter
         return jsonWriter;
     }
 
-    public static byte[] Request(long id, string service, string method, PayloadWriter? payload)
+    public static byte[] Request(long id, string service, string method, PayloadWriter? payload) =>
+        Request("req", id, service, method, payload);
+
+    /// <summary>A synchronous request: the receiver runs it on the calling thread and answers before <c>send</c> returns.</summary>
+    public static byte[] Call(long id, string service, string method, PayloadWriter? payload) =>
+        Request("call", id, service, method, payload);
+
+    private static byte[] Request(string type, long id, string service, string method, PayloadWriter? payload)
     {
-        var jsonWriter = WriteHeader("req", id, out var buffer);
+        var jsonWriter = WriteHeader(type, id, out var buffer);
         jsonWriter.WriteString("svc"u8, service);
         jsonWriter.WriteString("m"u8, method);
         jsonWriter.WritePropertyName("p"u8);

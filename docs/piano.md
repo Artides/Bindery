@@ -15,7 +15,29 @@ Legenda: `[x]` completato e verificato · `[~]` completato con una riserva (vedi
 | M4 — Android (fine dell'MVP) | ✅ Completata, una verifica manuale e un criterio da confrontare col prompt | [m4-esito.md](m4-esito.md) |
 | M5 — Consolidamento | 🚧 **Prossima** | — |
 
-**Punto attuale:** M4 chiusa il 3 dicembre 2026: l'MVP gira su iOS e Android, da sorgenti e da pacchetto. Restano i breakpoint Swift/Kotlin (manuale) e il confronto con gli otto punti della Definition of Success. Prossima: M5.
+**Punto attuale:** il 9 dicembre 2026 sono entrati i metodi sincroni e `BinderyHost` (versione 0.2.0, vedi sotto). M4 chiusa il 3 dicembre 2026: l'MVP gira su iOS e Android, da sorgenti e da pacchetto. Restano i breakpoint Swift/Kotlin (manuale) e il confronto con gli otto punti della Definition of Success. Prossima: M5.
+
+## Dopo l'MVP — metodi sincroni e avvio prima del contenitore (9 dicembre 2026, versione 0.2.0)
+
+Nati dal primo pacchetto reale con un SDK vendor di telemetria: l'SDK va inizializzato sul main thread al lancio, prima del contenitore, e il percorso dei crash non può aspettare il thread pool.
+
+- [x] Metodi sincroni nei `[NativeService]` (D6 rivista): messaggio `call`, handler eseguito sul thread del chiamante, anche con `[MainThread]`; BND1003 resta per `ValueTask` e per i `[ManagedService]`, BND1016 per il `CancellationToken`
+- [x] `BinderyHost.Start()` e `services.AddBindery(host)` (D22); un secondo bridge nello stesso processo solleva `InvalidOperationException`
+- [x] Unit test: analizzatore, file di riferimento dei tre generatori, messenger (`SynchronousCallTests`)
+- [x] Self-test `synchronous` nell'esempio Greeter, con l'host avviato prima del contenitore e chiamate sincrone dal main thread: simulatore iOS (Debug)
+- [x] Lo stesso self-test su emulatore Android (Pixel_7, API 33, Debug)
+- [ ] Release e NativeAOT dei metodi sincroni; pacchetto consumer (`run-sim.sh … Consumer`) da rifare con 0.2.0
+
+## Dopo l'MVP — `add android` come MAUI (9–10 dicembre 2026)
+
+Le dipendenze NuGet seguono la regola di .NET MAUI: solo quelle dirette, come versioni minime, il resto transitivo (design §6.4).
+
+- [x] `PackageReference` solo per ciò da cui gli artefatti incorporati dipendono direttamente
+- [x] Ciò che si raggiunge solo attraverso pacchetti NuGet non viene né riferito né incorporato (varianti `-jvm`, BOM)
+- [x] I vincoli dei BOM non contano come dipendenze
+- [x] Scartati: riferire tutta la chiusura, allineare le versioni dai nuspec (`Align`), scegliere la versione più bassa che soddisfa Maven
+- [x] Central Package Management: con `ManagePackageVersionsCentrally` i riferimenti non portano versione e quelle generate valgono solo per i pacchetti che `Directory.Packages.props` non fissa (prima NU1008)
+- [ ] Aperto: la verifica dei POM (`VerifyDependencies="false"`) resta a carico del progetto
 
 ## Decisioni aperte
 

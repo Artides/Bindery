@@ -113,6 +113,16 @@ class GreeterService(private val context: BinderyContext) : GreeterServiceProtoc
 
     // ---- threading and UI context
 
+    override fun addNow(a: Int, b: Int): Int = a + b
+
+    override fun failNow(code: String, message: String) {
+        throw BinderyError(code, message, mapOf("source" to "kotlin"))
+    }
+
+    override fun isOnMainThreadNow(): Boolean = Looper.myLooper() == Looper.getMainLooper()
+
+    override fun isOnMainThreadSynchronized(): Boolean = Looper.myLooper() == Looper.getMainLooper()
+
     override suspend fun isOnMainThread(): Boolean = Looper.myLooper() == Looper.getMainLooper()
 
     override suspend fun isOnMainThreadUnannotated(): Boolean = Looper.myLooper() == Looper.getMainLooper()

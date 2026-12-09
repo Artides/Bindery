@@ -12,6 +12,9 @@ namespace Bindery.Generated.ContosoGolden {
         public global::System.Threading.Tasks.Task PingAsync() => throw new global::System.PlatformNotSupportedException("IGoldenService.PingAsync has no native implementation on this platform.");
         public global::System.Collections.Generic.IAsyncEnumerable<int> CountAsync(int to, global::System.Threading.CancellationToken cancellationToken) => throw new global::System.PlatformNotSupportedException("IGoldenService.CountAsync has no native implementation on this platform.");
         public global::System.Threading.Tasks.Task<string?> AskAsync(string question) => throw new global::System.PlatformNotSupportedException("IGoldenService.AskAsync has no native implementation on this platform.");
+        public void Mark(string label) => throw new global::System.PlatformNotSupportedException("IGoldenService.Mark has no native implementation on this platform.");
+        public global::Contoso.Golden.Nested Describe(global::Contoso.Golden.AllTypes value) => throw new global::System.PlatformNotSupportedException("IGoldenService.Describe has no native implementation on this platform.");
+        public int Measure(int width) => throw new global::System.PlatformNotSupportedException("IGoldenService.Measure has no native implementation on this platform.");
     }
 
 }

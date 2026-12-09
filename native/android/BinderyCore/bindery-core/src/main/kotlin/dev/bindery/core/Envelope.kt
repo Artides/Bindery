@@ -7,7 +7,7 @@ import org.json.JSONException
 import org.json.JSONObject
 
 internal enum class EnvelopeType(val wire: String) {
-    REQ("req"), RES("res"), CANCEL("cancel"), EVT("evt"), END("end");
+    REQ("req"), CALL("call"), RES("res"), CANCEL("cancel"), EVT("evt"), END("end");
 
     companion object {
         fun parse(s: String?): EnvelopeType? = values().firstOrNull { it.wire == s }

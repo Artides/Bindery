@@ -8,6 +8,8 @@
 package dev.bindery.core
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.view.View
 import android.util.Log
 import kotlinx.coroutines.CancellableContinuation
@@ -23,6 +25,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.json.JSONObject
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.FutureTask
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.coroutineContext
 import kotlin.coroutines.resume
@@ -59,6 +63,33 @@ public sealed class BinderyReply {
 /** Generated per service: decodes arguments, calls the handler, encodes the result. */
 public interface BinderyServiceDispatcher {
     public suspend fun dispatch(call: BinderyCall): BinderyReply
+}
+
+/**
+ * Implemented by the generated dispatcher of a service with synchronous methods.
+ * The core calls it on the thread that sent the request and answers before `send` returns.
+ */
+public interface BinderySynchronousDispatcher {
+    public fun dispatchSynchronously(call: BinderyCall): BinderyReply
+}
+
+/** Synchronous access to the main thread for `[MainThread]` synchronous methods. */
+public object BinderyMainThread {
+    /**
+     * Runs [block] on the main thread and returns when it has finished: inline when already there,
+     * otherwise through the main looper while the calling thread waits.
+     */
+    @JvmStatic public fun <T> sync(block: () -> T): T {
+        val main = Looper.getMainLooper()
+        if (main.thread === Thread.currentThread()) return block()
+        val task = FutureTask(block)
+        check(Handler(main).post(task)) { "the main looper is exiting" }
+        try {
+            return task.get()
+        } catch (e: ExecutionException) {
+            throw e.cause ?: e
+        }
+    }
 }
 
 /** Return codes of the bridge, the same as the iOS C surface. */
@@ -100,7 +131,10 @@ public object BinderyCore {
         return BndResult.OK
     }
 
-    /** Called from C#. Never blocks: requests run on coroutines. The array belongs to the core. */
+    /**
+     * Called from C#. Returns at once: requests run on coroutines. The exception is a `call` message, whose
+     * handler runs on this thread and answers before this returns. The array belongs to the core.
+     */
     @JvmStatic public fun send(message: ByteArray) {
         receive(message)
     }
@@ -158,6 +192,7 @@ public object BinderyCore {
         }
         when (env.type) {
             EnvelopeType.REQ -> startRequest(env)
+            EnvelopeType.CALL -> runInline(env)
             EnvelopeType.CANCEL -> cancelRequest(env.id)
             EnvelopeType.RES, EnvelopeType.END -> completePending(env)
             EnvelopeType.EVT, null -> Unit // .NET services do not produce streams in the MVP
@@ -189,6 +224,29 @@ public object BinderyCore {
             }
             running[id] = job
             job.start()
+        }
+    }
+
+    /**
+     * A synchronous request: no coroutine, no hop. The handler runs on the sender's thread and the response
+     * leaves before `send` returns, so the sender never waits on another thread.
+     */
+    private fun runInline(env: Envelope) {
+        val call = BinderyCall(env.id, env.service, env.method, env.payload as? JSONObject ?: JSONObject())
+        val dispatcher = synchronized(lock) { services[env.service] } as? BinderySynchronousDispatcher
+        if (dispatcher == null) {
+            emit(EnvelopeWriter.status("res", call.id, "notImplemented"))
+            return
+        }
+        try {
+            when (val reply = dispatcher.dispatchSynchronously(call)) {
+                is BinderyReply.Empty -> emit(EnvelopeWriter.ok(call.id, null))
+                is BinderyReply.Value -> emit(EnvelopeWriter.ok(call.id, reply.json))
+                else -> emit(EnvelopeWriter.status("res", call.id, "protocolError",
+                    BinderyError.protocol("BND9008", "${call.service}.${call.method}: a synchronous method returns a value or nothing")))
+            }
+        } catch (e: Exception) {
+            emit(failure(e, call))
         }
     }
 

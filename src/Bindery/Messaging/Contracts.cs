@@ -3,11 +3,16 @@ using System.Text.Json;
 
 namespace Bindery.Runtime;
 
-/// <summary>Bytes in, bytes out; never blocks (§3.1). One implementation per platform.</summary>
+/// <summary>
+/// Bytes in, bytes out. <see cref="Send"/> returns at once, except for a <c>call</c> message: the native core
+/// runs that handler on the calling thread and delivers its response before returning (§3.1).
+/// One implementation per platform.
+/// </summary>
 internal interface IBinderyTransport
 {
     /// <summary>
-    /// Starts delivering inbound messages on any thread. The optional view factory must be used
+    /// Starts delivering inbound messages on any thread. Throws <see cref="InvalidOperationException"/> when
+    /// another receiver is live: the native core is one per process. The optional view factory must be used
     /// synchronously during the callback, while the native reference is valid.
     /// </summary>
     void Start(Action<byte[], Func<NativeView>?> receiver);

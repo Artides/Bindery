@@ -1,6 +1,11 @@
 namespace Bindery;
 
-/// <summary>Declares a contract implemented natively (Swift, Kotlin) and called from .NET.</summary>
+/// <summary>
+/// Declares a contract implemented natively (Swift, Kotlin) and called from .NET.
+/// A method returning <c>Task</c>, <c>Task&lt;T&gt;</c> or <c>IAsyncEnumerable&lt;T&gt;</c> is asynchronous;
+/// one returning <c>void</c> or a value is synchronous: its handler is a plain native function that runs
+/// on the calling thread and has finished when the call returns.
+/// </summary>
 [AttributeUsage(AttributeTargets.Interface, Inherited = false)]
 public sealed class NativeServiceAttribute(string name) : Attribute
 {
@@ -22,7 +27,11 @@ public sealed class NativeMethodAttribute(string name) : Attribute
     public string Name { get; } = name;
 }
 
-/// <summary>The native handler runs on the main thread (<c>@MainActor</c>, <c>Dispatchers.Main.immediate</c>).</summary>
+/// <summary>
+/// The native handler runs on the main thread (<c>@MainActor</c>, <c>Dispatchers.Main.immediate</c>).
+/// A synchronous method runs inline when called from the main thread; from any other thread the caller
+/// waits for the main thread, so the main thread must not be waiting for that caller.
+/// </summary>
 [AttributeUsage(AttributeTargets.Method | AttributeTargets.Interface, Inherited = false)]
 public sealed class MainThreadAttribute : Attribute;
 

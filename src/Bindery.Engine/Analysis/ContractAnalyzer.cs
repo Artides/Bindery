@@ -138,7 +138,7 @@ public sealed class ContractAnalyzer
         if (!ok) return null;
         return new ServiceModel(kind, name, $"{prefix}/{name}", type.Name, type.ToDisplayString(),
             type.ContainingNamespace.IsGlobalNamespace ? "" : type.ContainingNamespace.ToDisplayString(),
-            methods.ToImmutableArray());
+            methods.ToImmutableArray(), type.DeclaredAccessibility == Accessibility.Public);
     }
 
     private MethodModel? AnalyzeMethod(INamedTypeSymbol service, IMethodSymbol method, ServiceKind kind, bool serviceMainThread)
@@ -156,6 +156,7 @@ public sealed class ContractAnalyzer
         }
 
         MethodKind methodKind;
+        bool synchronous = false;
         TypeRef? resultType = null;
         var returnType = method.ReturnType as INamedTypeSymbol;
         string returnTypeDefinition = returnType?.OriginalDefinition.ToDisplayString() ?? "";
@@ -183,10 +184,25 @@ public sealed class ContractAnalyzer
                 resultType = MapType(returnType!.TypeArguments[0], method, methodLocation + " (element)");
                 if (resultType is null) return null;
                 break;
-            default:
+            case "System.Threading.Tasks.ValueTask":
+            case "System.Threading.Tasks.ValueTask<TResult>":
                 _diagnostics.Error(Codes.SynchronousMethod,
-                    $"{methodLocation}: contract methods must return Task, Task<T> or IAsyncEnumerable<T> (found {method.ReturnType.ToDisplayString()}). Synchronous calls would block or deadlock on the main thread.", Loc(method));
+                    $"{methodLocation}: asynchronous contract methods return Task, Task<T> or IAsyncEnumerable<T> (found {method.ReturnType.ToDisplayString()}).", Loc(method));
                 return null;
+            default:
+                // void or a value: the native handler runs on the calling thread before the call returns.
+                if (kind == ServiceKind.Managed)
+                {
+                    _diagnostics.Error(Codes.SynchronousMethod,
+                        $"{methodLocation}: [ManagedService] methods must return Task or Task<T> (found {method.ReturnType.ToDisplayString()}). Native code reaches .NET from any thread, so only [NativeService] methods can be synchronous.", Loc(method));
+                    return null;
+                }
+                synchronous = true;
+                if (method.ReturnsVoid) { methodKind = MethodKind.Void; break; }
+                methodKind = MethodKind.Value;
+                resultType = MapType(method.ReturnType, method, methodLocation + " (return)");
+                if (resultType is null) return null;
+                break;
         }
 
         var parameters = ImmutableArray.CreateBuilder<ParameterModel>();
@@ -206,6 +222,11 @@ public sealed class ContractAnalyzer
                     _diagnostics.Error(Codes.CancellationTokenPosition, $"{methodLocation}: CancellationToken must be the last parameter and appear once.", Loc(parameter));
                     return null;
                 }
+                if (synchronous)
+                {
+                    _diagnostics.Error(Codes.SynchronousCancellation, $"{methodLocation}: a synchronous method has finished when it returns and cannot take a CancellationToken. Return Task to make it cancellable.", Loc(parameter));
+                    return null;
+                }
                 hasCancellationToken = true;
                 continue;
             }
@@ -222,7 +243,7 @@ public sealed class ContractAnalyzer
             return null;
         }
         bool mainThread = serviceMainThread || Attribute(method, MainThreadAttr) is not null;
-        return new MethodModel(method.Name, id, methodKind, resultType, parameters.ToImmutable(), hasCancellationToken, mainThread);
+        return new MethodModel(method.Name, id, methodKind, resultType, parameters.ToImmutable(), hasCancellationToken, mainThread, synchronous);
     }
 
     private static bool IsNativeView(ITypeSymbol type) =>

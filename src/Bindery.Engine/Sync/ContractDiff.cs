@@ -70,7 +70,7 @@ public static class ContractDiff
 
     /// <summary>The cancellation token is local to each peer.</summary>
     private static bool HasWireSignatureChanged(MethodModel before, MethodModel after) =>
-        before.Kind != after.Kind || !Equals(before.Result, after.Result) || !before.Parameters.SequenceEqual(after.Parameters);
+        before.Kind != after.Kind || before.Synchronous != after.Synchronous || !Equals(before.Result, after.Result) || !before.Parameters.SequenceEqual(after.Parameters);
 
     private static void CompareDtos(ModuleModel before, ModuleModel after, List<ContractChange> changes)
     {

@@ -2,6 +2,8 @@
 
 Dec 3, 2026 · @Claudio
 
+> **Revisione del 9 dicembre 2026.** D6 è rovesciata: i contratti ammettono metodi sincroni, eseguiti sul thread del chiamante (messaggio `call`, §3.1 e §4.3), anche con `[MainThread]`. Nuova D22: `BinderyHost` avvia il bridge prima del contenitore DI (§4.4). Il protocollo resta v1 e l'ABI resta 1: le aggiunte sono compatibili, ma un modulo con metodi sincroni richiede il core 0.2.0.
+>
 > **Revisione del 3 dicembre 2026, dopo M0.** Decisioni del committente: Mono è ritirato e Bindery usa solo CoreCLR (e NativeAOT dove indicato); il `.xcodeproj` generato sta nel repository git; l'unico versionamento dei contratti è quello di git, quindi `bindery.snapshot.json` è eliminato e `sync` confronta i contratti con la revisione git di riferimento. Gli esiti di M0 sono in [m0-esito.md](m0-esito.md) e hanno aggiornato le assunzioni 2–6 e il rischio R2; quelli di M1 in [m1-esito.md](m1-esito.md) (tra l'altro: solo arm64, scene lifecycle obbligatorio con iOS 27); quelli di M2 in [m2-esito.md](m2-esito.md), con una contraddizione aperta tra §4.3 (scarto degli eventi) e il criterio dei 1.000 eventi; quelli di M3 in [m3-esito.md](m3-esito.md) (CLI, dipendenze vendor e SPM, pacchetti consumati da un'app separata).
 
 ## Premessa e fatti verificati
@@ -55,7 +57,7 @@ Le righe marcate **\[DV\]** chiudono un punto "Da valutare" del prompt; le alter
 | D3 | **\[DV\]** iOS, linking: framework dinamici per il core e per ogni pacchetto di integrazione. Statico solo su richiesta. | Linking statico di default. | Una sola copia del core garantita dal linker dinamico, niente simboli Swift duplicati, privacy manifest nel bundle del framework (§3, §6). |
 | D4 | **\[DV\]** Android, da C# a Kotlin: chiamate JNI scritte a mano con le primitive di Java.Interop verso una sola classe statica. | Binding generato del bridge. | Nessun wrapper generato, nessuna dipendenza dalla type map, superficie di tre metodi. |
 | D5 | **\[DV\]** Android, da Kotlin a C#: un metodo `external` registrato con `RegisterNatives` verso `[UnmanagedCallersOnly]`. | Classe C# derivata da `Java.Lang.Object` che implementa un'interfaccia Java. | Simmetrico a iOS, nessun Java Callable Wrapper, nessuna libreria `.so` propria. |
-| D6 | **\[DV\]** Contratti con soli metodi asincroni (`Task`, `Task<T>`). I metodi sincroni producono BND1003. | Metodi sincroni ammessi. | Un metodo sincrono verso un handler sul main thread blocca o va in deadlock. |
+| D6 | **\[DV\]** Un metodo che restituisce `Task`, `Task<T>` o `IAsyncEnumerable<T>` è asincrono; uno che restituisce `void` o un valore è **sincrono** ed è eseguito sul thread del chiamante (revisione del 9 dicembre 2026, §4.3). `ValueTask` e i metodi sincroni dei `[ManagedService]` producono BND1003. | Solo metodi asincroni (scelta iniziale); metodo sincrono come richiesta asincrona più attesa bloccante. | L'attesa bloccante va in deadlock quando chiamante e handler vogliono il main thread; l'esecuzione sul thread del chiamante no, ed è ciò che Swift e Kotlin fanno per le funzioni non `async`/`suspend`. |
 | D7 | **\[DV\]** Eventi come metodo che restituisce `IAsyncEnumerable<T>`. | Eventi C#; metodo `Subscribe` che restituisce `IDisposable`. | Sottoscrizione, fine flusso, errore e cancellazione hanno già una forma; si mappa su `AsyncThrowingStream` e `Flow` (§5). |
 | D8 | **\[DV\]** Target non supportati: stub generato che solleva `PlatformNotSupportedException`, registrato con `TryAdd`. | Solo eccezione; solo fallback obbligatorio. | Il default è esplicito e un fallback o un mock registrato dal consumatore vince senza configurazione (§4). |
 | D9 | **\[DV\]** Mac Catalyst fuori dall'MVP, senza precluderlo. | Mac Catalyst nell'MVP. | Molti SDK non hanno la slice Catalyst; raddoppia la matrice di test. Su Catalyst vale lo stub di D8. |
@@ -71,6 +73,7 @@ Le righe marcate **\[DV\]** chiudono un punto "Da valutare" del prompt; le alter
 | D19 | Il runtime è un solo assembly: attributi, eccezioni, messaggistica e provider. Il pacchetto Bindery include anche gli strumenti di build. Nessuna API pubblica di canale o di codec. | Pacchetto Abstractions separato; interfacce pubbliche di messenger e codec. | I canali li usa solo il codice generato, e ogni API pubblica va versionata. Il punto di estensione per un codec futuro sono i generatori (§5.1). |
 | D20 | Nessun timeout nel framework: chi vuole un limite annulla il `CancellationToken`. | Attributo `[NativeTimeout]` e timeout globale. | Duplicano la cancellazione, che ogni metodo ha già. |
 | D21 | Tre progetti .NET: Runtime, Engine, Sdk, Maui. L'Engine è anche la CLI. | Un progetto per responsabilità (quattordici). | Le responsabilità restano come cartelle; un confine tra assembly serve solo dove cambia il target o la distribuzione (§4.1). |
+| D22 | `BinderyHost.Start()` avvia il bridge senza contenitore DI; `services.AddBindery(host)` lo consegna poi al contenitore, che registra su di esso i propri moduli. Un solo bridge vivo per processo: il secondo avvio solleva `InvalidOperationException`. | Messenger creato solo dal contenitore; accesso statico globale al messenger. | Gli SDK vendor vanno inizializzati al lancio, prima che il contenitore esista; il core nativo è già unico per processo, quindi l'istanza esplicita lo rende visibile senza stato statico pubblico (§4.4). |
 
 ## 2. Analisi dell'esistente e posizionamento
 
@@ -112,7 +115,7 @@ Il trasporto scambia solo buffer di byte opachi, nei due sensi, senza mai blocca
 ### 3.1 Regole comuni
 
 - **Proprietà dei buffer.** Chi chiama possiede il buffer; chi riceve lo copia prima di ritornare. Nessun puntatore sopravvive alla chiamata e non serve una funzione di rilascio. Lo zero-copy è rimandato insieme ai codec binari.
-- **Nessuna chiamata bloccante.** `send` accoda e ritorna. Le risposte arrivano come messaggi nel verso opposto.
+- **Nessuna attesa tra thread.** `send` accoda e ritorna; le risposte arrivano come messaggi nel verso opposto. L'unica eccezione è il messaggio `call` (metodo sincrono): il core esegue l'handler sul thread che ha chiamato `send` e consegna la risposta, tramite la stessa callback, prima che `send` ritorni. Il chiamante non aspetta mai un altro thread .NET né un task o una coroutine.
 - **Rientranza.** Il bridge è full duplex: un handler può invocare un servizio inverso mentre è in esecuzione. Nessun lock è tenuto durante una chiamata che attraversa il confine.
 - **Versione dell'ABI.** Un solo numero. Il provider C# lo passa all'inizializzazione e ogni modulo generato lo dichiara alla registrazione; il core rifiuta le combinazioni incompatibili con un errore esplicito.
 
@@ -162,7 +165,7 @@ Il linkage statico resta un'opzione per pacchetto, introdotta in M5. **Conflitto
 
 - **Core Swift.** `BinderyCore` contiene router, provider di contesto e hub di lifecycle. È compilato con library evolution (`BUILD_LIBRARY_FOR_DISTRIBUTION`), perché i framework dei pacchetti sono compilati dopo e con compilatori diversi.
 - **Callback native.** Delegate e listener degli SDK restano nel codice Swift dell'handler, che li traduce in eventi o in chiamate a servizi inversi. Nessun oggetto nativo attraversa il confine.
-- **Main thread.** Gli handler sono funzioni `async`. L'attributo `[MainThread]` sul contratto genera `@MainActor` sul metodo del protocollo Swift.
+- **Main thread.** Gli handler dei metodi asincroni sono funzioni `async`; quelli dei metodi sincroni sono funzioni semplici (`throws`), chiamate dal dispatcher sul thread di `bnd_send`. L'attributo `[MainThread]` genera `@MainActor` sul metodo del protocollo Swift in entrambi i casi. Per un metodo sincrono il dispatcher passa da `BinderyMainThread.sync`: sul main thread chiama `MainActor.assumeIsolated`, altrimenti `DispatchQueue.main.sync` (mai dal main thread, dove è un deadlock documentato). Nessun semaforo e nessun `Task` atteso: Apple li indica come non sicuri con la concorrenza Swift.
 - **Lifecycle.** Il core vive per tutto il processo. Il contesto UI è descritto in §4.
 
 ### 3.3 Android (seconda piattaforma)
@@ -195,7 +198,7 @@ object BinderyCore {
 
 - **Buffer.** Gli array di byte sono copiati con le funzioni JNI di regione; i riferimenti locali sono rilasciati subito.
 - **Context.** Il provider C# passa l'`Application.Context` in `initialize`. Il core registra `ActivityLifecycleCallbacks` e tiene un riferimento debole all'Activity in primo piano: nessun codice nell'app ospite.
-- **Main thread.** Gli handler sono `suspend fun` su `Dispatchers.Default`; `[MainThread]` genera l'esecuzione su `Dispatchers.Main.immediate`.
+- **Main thread.** Gli handler dei metodi asincroni sono `suspend fun` su `Dispatchers.Default`; `[MainThread]` genera l'esecuzione su `Dispatchers.Main.immediate`. Gli handler dei metodi sincroni sono `fun` semplici, chiamate sul thread JNI di `send`, senza coroutine. Con `[MainThread]` il dispatcher usa `BinderyMainThread.sync`: se è già sul main looper esegue in linea, altrimenti accoda un `FutureTask` con `Handler.post` e lo attende. Mai `runBlocking`: sul main thread si blocca al primo ritorno su `Dispatchers.Main`.
 - **Thread di callback.** `onMessage` può arrivare da qualsiasi thread Java; il lavoro managed passa subito al thread pool.
 - **Pagine da 16 KB.** Il bridge non contiene codice nativo compilato, quindi non introduce librerie `.so` da allineare.
 
@@ -247,7 +250,9 @@ Il consumer riceve transitivamente `Bindery`. La build dell’app usa il runtime
 | Thread degli handler nativi | Swift: task della concorrenza strutturata. Kotlin: coroutine su `Dispatchers.Default`. Con `[MainThread]` sul metodo o sul servizio: `@MainActor` e `Dispatchers.Main.immediate`. |
 | Completamento dei `Task` in C# | Sempre sul thread pool, mai sul thread della callback nativa. Dopo un `await` vale il normale `SynchronizationContext` del chiamante. |
 | Consegna degli eventi in C# | Tramite un canale con buffer limitato: 64 elementi, scarto del più vecchio. La capacità è un'opzione globale. |
-| **\[Da valutare\]** Metodi sincroni | Alternativa A: ammetterli, bloccando il chiamante fino alla risposta. Alternativa B: solo metodi asincroni. Raccomandata B: A va in deadlock quando il chiamante è sul main thread e l'handler lo richiede. I metodi sincroni producono BND1003. |
+| Metodi sincroni (D6) | Ammessi nei `[NativeService]`: restituiscono `void` o un valore. La richiesta è un messaggio `call`; l'handler è una funzione nativa semplice, eseguita sul thread del chiamante, e la risposta è consegnata prima che `send` ritorni. Nessun `Task`, nessuna attesa, nessun passaggio dal thread pool: il costo è la codifica più la chiamata. Chiamate sincrone dallo stesso thread sono quindi ordinate. Niente `CancellationToken` (BND1016), flussi o `NativeView`. |
+| Metodi sincroni con `[MainThread]` | Dal main thread: esecuzione in linea. Da un altro thread: il chiamante aspetta che il main thread esegua l'handler. Va in stallo solo se il main thread sta a sua volta aspettando quel thread, come per ogni `DispatchQueue.main.sync` o `Handler.post` atteso: non chiamarli tenendo un lock che il main thread può volere. |
+| Handler sincroni lenti | Un handler sincrono blocca il chiamante per tutta la sua durata. Sul main thread vale il limite di piattaforma (ANR Android dopo 5 s di input non servito): il lavoro lungo va in un metodo asincrono. |
 | Da eccezione nativa a .NET | L'handler solleva `BinderyError(code, message, details)`, che diventa `NativeServiceException` con `Code`, `Message` e `Details`. Ogni altro errore arriva con codice `unhandled` e il nome del tipo nativo nei dettagli. |
 | Altri esiti | Metodo non implementato: `NativeMethodNotImplementedException`. Errore di protocollo: `BinderyProtocolException`. Cancellazione: `OperationCanceledException`. |
 | Da eccezione .NET a nativo (servizi inversi) | Simmetrico: `NativeServiceException` conserva il codice; le altre eccezioni arrivano come `unhandled`. Lo stack trace non attraversa il confine: resta nel log del lato in cui nasce l'errore. |
@@ -258,6 +263,7 @@ Il consumer riceve transitivamente `Bindery`. La build dell’app usa il runtime
 ### 4.4 Lato consumatore
 
 - **Registrazione.** `services.AddBindery(options => …)` registra il messenger come singleton ed è idempotente. Ogni pacchetto genera `services.Add<NomePacchetto>()`, che registra i proxy come singleton con `TryAdd` e chiama la funzione di registrazione del proprio modulo nativo.
+- **Prima del contenitore (D22).** `var host = BinderyHost.Start();` avvia il bridge al lancio dell'app. Ogni pacchetto genera `host.Get<Servizio>()`, che registra il modulo e restituisce il proxy: così un SDK vendor si inizializza con una chiamata sincrona prima di `Build()`. `services.AddBindery(host)` consegna lo stesso bridge al contenitore, in qualsiasi ordine rispetto ad `Add<NomePacchetto>()`; da quel momento il contenitore ne è il proprietario e lo ferma quando viene chiuso.
 - **Opzioni.** Una sola: `EventBufferCapacity`.
 - **Servizi inversi.** `services.AddManagedService<IContratto, Implementazione>()`, singleton di default, risolto dal provider radice.
 - **\[Da valutare\] Target non supportati.** Alternativa A: il proxy solleva sempre `PlatformNotSupportedException`. Alternativa B: il consumatore deve registrare un fallback. Raccomandata la combinazione: sul target `net11.0` generico il pacchetto contiene uno stub che solleva l'eccezione, registrato con `TryAdd`; un fallback registrato prima dal consumatore ha la precedenza.
@@ -305,14 +311,14 @@ Ogni messaggio è una busta JSON UTF-8 con versione, tipo, identificatore di cor
 | Campo | Significato |
 | --- | --- |
 | `v` | Versione del protocollo. Vale 1; una versione diversa produce un errore di protocollo. La negoziazione è rimandata. |
-| `t` | Tipo: `req` richiesta, `res` risposta, `cancel` cancellazione, `evt` elemento di un flusso, `end` fine di un flusso. |
+| `t` | Tipo: `req` richiesta, `call` richiesta sincrona (stessi campi di `req`; il ricevente risponde con `res` prima di ritornare da `send`), `res` risposta, `cancel` cancellazione, `evt` elemento di un flusso, `end` fine di un flusso. |
 | `id` | Request ID: contatore a 64 bit per verso. La coppia verso più `id` correla risposte, eventi e cancellazioni. |
 | `svc`, `m` | Service ID e Method ID. |
 | `p` | Payload: un oggetto con un campo per parametro, oppure il valore di ritorno. |
 | `s` | Esito della risposta: `ok`, `error`, `notImplemented`, `cancelled`, `protocolError`. |
 | `e` | Errore: `code`, `message`, `details`. |
 
-- **Richieste concorrenti.** Nessun limite e nessun ordine garantito tra richieste diverse. Gli elementi di uno stesso flusso arrivano in ordine.
+- **Richieste concorrenti.** Nessun limite e nessun ordine garantito tra richieste `req` diverse; le `call` di uno stesso thread sono eseguite una dopo l'altra. Gli elementi di uno stesso flusso arrivano in ordine.
 - **Cancellazione.** Il `CancellationToken` non viaggia nel payload. Alla cancellazione parte un messaggio `cancel` con lo stesso `id`; il `Task` C# termina subito e una risposta tardiva è scartata. Sul lato nativo si cancella il task Swift o la coroutine dell'handler.
 - **Eventi.** La sottoscrizione è una `req` verso un metodo che restituisce un flusso. Seguono zero o più `evt` e un `end` con l'esito. Chi ascolta chiude con `cancel`.
 - **Campi sconosciuti.** I tre decoder li ignorano. Metadati come un identificatore di traccia si potranno aggiungere senza cambiare versione; nell'MVP non esistono.
@@ -344,7 +350,7 @@ public interface IPaymentDelegate
 
 Per un `[NativeService]` i generatori producono il proxy C# e, sul lato nativo, il protocollo Swift o l'interfaccia Kotlin che l'handler deve implementare. Per un `[ManagedService]` avviene l'inverso: dispatcher in C#, client tipizzato in Swift e Kotlin.
 
-Regole dell'MVP: solo interfacce; solo metodi asincroni; `CancellationToken` facoltativo come ultimo parametro; DTO come `record` o classi con proprietà pubbliche; annotazioni di nullabilità attive; niente metodi generici, parametri `ref`/`out` o ereditarietà tra DTO. Ogni violazione e ogni tipo non supportato producono una diagnostica BND1xxx alla build, con file e posizione.
+Regole dell'MVP: solo interfacce; metodi asincroni, oppure sincroni nei soli `[NativeService]` (D6); `CancellationToken` facoltativo come ultimo parametro dei metodi asincroni; DTO come `record` o classi con proprietà pubbliche; annotazioni di nullabilità attive; niente metodi generici, parametri `ref`/`out` o ereditarietà tra DTO. Ogni violazione e ogni tipo non supportato producono una diagnostica BND1xxx alla build, con file e posizione.
 
 **\[Da valutare\] Forma degli eventi**
 
@@ -378,6 +384,8 @@ La forma C può essere offerta più avanti come metodo di estensione sopra A, se
 | `Guid` | stringa di 36 caratteri minuscoli | `UUID` | `java.util.UUID` |  |
 | `Task` | risposta senza payload | `async throws` | `suspend fun` |  |
 | `Task<T>` | payload della risposta | `async throws -> T` | `suspend fun: T` |  |
+| `void` | `call`, risposta senza payload | `throws` | `fun` | Metodo sincrono: sul thread del chiamante. |
+| `T` | `call`, payload della risposta | `throws -> T` | `fun: T` | Metodo sincrono. |
 | `CancellationToken` | non serializzato; messaggio `cancel` | cancellazione del task | cancellazione della coroutine |  |
 | `IAsyncEnumerable<T>` | sequenza di `evt` chiusa da `end` | `AsyncThrowingStream<T, Error>` | `Flow<T>` |  |
 
@@ -462,7 +470,7 @@ Linking, embedding e risorse seguono il tipo di framework. Dipendenze di sistema
 | Tipo | Gestione |
 | --- | --- |
 | AAR e JAR locali | In `libs/`; `AndroidLibrary` con `Bind="false"` e `Pack="true"`. Nessun fat AAR. |
-| Maven Central, Google Maven | `add` calcola con Gradle la chiusura transitiva. Per ogni artefatto: se .NET for Android indica un pacchetto NuGet che lo fornisce (AndroidX, Kotlin, Play Services; è il suggerimento dell'errore [XA4242](https://learn.microsoft.com/en-us/dotnet/android/messages/xa4242)) diventa un `PackageReference`; altrimenti un `AndroidMavenLibrary` con `Bind="false"`. Bindery non mantiene una mappa propria: le eccezioni si scrivono in `bindery.json`. |
+| Maven Central, Google Maven | `add` calcola con Gradle la chiusura transitiva e la tratta come .NET MAUI tratta le proprie dipendenze AndroidX: diventano `PackageReference` solo gli artefatti da cui quelli incorporati dipendono direttamente, quando .NET for Android indica un pacchetto NuGet che li fornisce (AndroidX, Kotlin, Play Services; è il suggerimento dell'errore [XA4242](https://learn.microsoft.com/en-us/dotnet/android/messages/xa4242)). La versione è un minimo; quei pacchetti dichiarano le proprie dipendenze e NuGet risolve il resto insieme ai pacchetti dell'app. Un artefatto fuori dalla mappa diventa un `AndroidMavenLibrary` con `Bind="false"`, a meno che si raggiunga solo attraverso artefatti mappati: allora arriva con quei pacchetti. I vincoli dei BOM non contano come dipendenze. La versione scelta è la stabile più recente con lo stesso numero maggiore; un'app i cui pacchetti restano su un rilascio precedente (MAUI) fissa in `packageMappings` le versioni che ha in comune, e lì si può anche nominare un artefatto che altrimenti arriverebbe in modo transitivo. In una soluzione con Central Package Management i riferimenti non portano versione: quelle generate diventano `PackageVersion` solo per i pacchetti che `Directory.Packages.props` non fissa, quindi le versioni della soluzione prevalgono. Scartato il 9 dicembre 2026: riferire tutta la chiusura (58 pacchetti invece di 11 per un SDK reale, e il binding imponeva le proprie versioni all'app) e allineare le versioni leggendo i nuspec. Bindery non mantiene una mappa propria: le eccezioni si scrivono in `bindery.json`. |
 | Repository Maven privati | `AndroidMavenLibrary` non gestisce l'autenticazione: l'Engine scarica con Gradle, che usa le credenziali di `gradle.properties` o dell'ambiente, e aggiunge i file come `AndroidLibrary`. |
 | Altre dipendenze Gradle | Stesso percorso degli artefatti Maven. |
 

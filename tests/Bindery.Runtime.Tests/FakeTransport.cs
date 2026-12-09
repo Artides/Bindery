@@ -12,7 +12,16 @@ internal sealed class FakeTransport : IBinderyTransport
     public bool Stopped { get; private set; }
 
     public void Start(Action<byte[], Func<NativeView>?> receiver) => _receiver = receiver;
-    public void Send(ReadOnlySpan<byte> message) => Sent.Add(Encoding.UTF8.GetString(message));
+    /// <summary>Answers a message from inside <c>Send</c>, as the native core does for a <c>call</c>.</summary>
+    public Func<string, string?>? Inline { get; set; }
+
+    public void Send(ReadOnlySpan<byte> message)
+    {
+        string json = Encoding.UTF8.GetString(message);
+        Sent.Add(json);
+        if (Inline?.Invoke(json) is { } reply) Deliver(reply);
+    }
+
     public void Stop() => Stopped = true;
 
     public void Deliver(string json, Func<NativeView>? view = null) => _receiver!(Encoding.UTF8.GetBytes(json), view);

@@ -69,6 +69,72 @@ struct GoldenService_ask_Args: Codable, Sendable {
     }
 }
 
+struct GoldenService_mark_Args: Codable, Sendable {
+    var label: String
+
+    init(label: String) {
+        self.label = label
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case label = "label"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.label = try c.decode(String.self, forKey: .label)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(self.label, forKey: .label)
+    }
+}
+
+struct GoldenService_describe_Args: Codable, Sendable {
+    var value: AllTypes
+
+    init(value: AllTypes) {
+        self.value = value
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case value = "value"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.value = try c.decode(AllTypes.self, forKey: .value)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(self.value, forKey: .value)
+    }
+}
+
+struct GoldenService_measure_Args: Codable, Sendable {
+    var width: Int32
+
+    init(width: Int32) {
+        self.width = width
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case width = "width"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.width = try c.decode(Int32.self, forKey: .width)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(self.width, forKey: .width)
+    }
+}
+
 struct HostService_getToken_Args: Codable, Sendable {
     var scope: String
 
@@ -119,6 +185,9 @@ public protocol GoldenServiceProtocol: AnyObject {
     func ping() async throws
     func count(to: Int32) -> AsyncThrowingStream<Int32, Error>
     @MainActor func ask(question: String) async throws -> String?
+    func mark(label: String) throws
+    func describe(value: AllTypes) throws -> Nested
+    @MainActor func measure(width: Int32) throws -> Int32
 }
 
 final class GoldenServiceDispatcher: BinderyServiceDispatcher, @unchecked Sendable {
@@ -140,6 +209,27 @@ final class GoldenServiceDispatcher: BinderyServiceDispatcher, @unchecked Sendab
         case "ask":
             let args = try call.arguments(GoldenService_ask_Args.self)
             let result = try await handler.ask(question: args.question)
+            return try .encode(result)
+        default:
+            throw BinderyError.notImplemented
+        }
+    }
+}
+
+extension GoldenServiceDispatcher: BinderySynchronousDispatcher {
+    func dispatchSynchronously(_ call: BinderyCall) throws -> BinderyReply {
+        switch call.method {
+        case "mark":
+            let args = try call.arguments(GoldenService_mark_Args.self)
+            try handler.mark(label: args.label)
+            return .empty
+        case "describe":
+            let args = try call.arguments(GoldenService_describe_Args.self)
+            let result = try handler.describe(value: args.value)
+            return try .encode(result)
+        case "measure":
+            let args = try call.arguments(GoldenService_measure_Args.self)
+            let result = try BinderyMainThread.sync { try handler.measure(width: args.width) }
             return try .encode(result)
         default:
             throw BinderyError.notImplemented

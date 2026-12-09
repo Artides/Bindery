@@ -48,7 +48,9 @@ public sealed record MethodModel(
     TypeRef? Result,
     ImmutableArray<ParameterModel> Parameters,
     bool HasCancellationToken,
-    bool MainThread);
+    bool MainThread,
+    /// <summary>Returns <c>void</c> or a value: the native handler runs on the calling thread before the call returns.</summary>
+    bool Synchronous = false);
 
 public sealed record ServiceModel(
     ServiceKind Kind,
@@ -57,8 +59,12 @@ public sealed record ServiceModel(
     string InterfaceName,
     string InterfaceFullName,
     string Namespace,
-    ImmutableArray<MethodModel> Methods)
+    ImmutableArray<MethodModel> Methods,
+    bool IsPublic = true)
 {
+    public IEnumerable<MethodModel> AsynchronousMethods => Methods.Where(m => !m.Synchronous);
+    public IEnumerable<MethodModel> SynchronousMethods => Methods.Where(m => m.Synchronous);
+
     /// <summary>Interface name without the leading <c>I</c>: <c>IPaymentService</c> → <c>PaymentService</c>.</summary>
     public string BaseName => Naming.WithoutInterfacePrefix(InterfaceName);
 }
