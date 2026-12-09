@@ -1,0 +1,19 @@
+<Project>
+  <!-- Imported by projects that reference Bindery directly. -->
+  <PropertyGroup>
+    <BinderyEnabled Condition="'$(BinderyEnabled)' == ''">true</BinderyEnabled>
+    <_BinderyDirectReference>true</_BinderyDirectReference>
+    <!-- The generated module registration uses LibraryImport. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- native/ is built by Xcode and Gradle: keep its .jar/.aar/.java/.pro files out of the .NET for Android
+         default items (the core jar under native/android/.bindery would otherwise reach the app twice). -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);native/**</DefaultItemExcludes>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Native sources are not C#: keep them out of the default globs, but visible in the IDE. -->
+    <Compile Remove="native/**" />
+    <None Remove="native/**" />
+    <None Include="native/**" Exclude="native/**/build/**;native/**/.gradle/**;native/**/.bindery/**;native/**/*.xcodeproj/**/xcuserdata/**" Visible="true" />
+    <None Include="bindery.json" Condition="Exists('bindery.json')" />
+  </ItemGroup>
+</Project>

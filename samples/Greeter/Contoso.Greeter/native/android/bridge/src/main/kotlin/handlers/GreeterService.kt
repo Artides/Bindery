@@ -28,6 +28,17 @@ class GreeterService(private val context: BinderyContext) : GreeterServiceProtoc
     private val streamsStopped = AtomicInteger()
     @Volatile private var lastUrl: String? = null
 
+    private class PanelLabel(activity: android.app.Activity) : android.widget.TextView(activity)
+
+    override suspend fun createPanel(): android.view.View {
+        check(Looper.myLooper() == Looper.getMainLooper())
+        val activity = context.currentActivity ?: throw BinderyError("noActivity", "No foreground activity")
+        return PanelLabel(activity).apply {
+            text = "Created in Kotlin"
+            gravity = android.view.Gravity.CENTER
+        }
+    }
+
     // ---- request/response
 
     override suspend fun greet(request: GreetingRequest): Greeting {

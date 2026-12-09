@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
     A separate app that uses the Greeter integration package exactly as a customer would: one
-    PackageReference, no Bindery CLI, no Bindery.Sdk, no Xcode or Gradle project of its own (M3, M4).
+    PackageReference, with Bindery resolved transitively through Contoso.Greeter (M3, M4).
   -->
   <PropertyGroup>
     <TargetFrameworks>net11.0-ios;net11.0-android</TargetFrameworks>
@@ -17,7 +17,7 @@
     <AndroidLinkTool Condition="'$(Configuration)' == 'Release'">r8</AndroidLinkTool>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Contoso.Greeter" Version="0.1.0-dev" />
+    <PackageReference Include="Contoso.Greeter" Version="0.1.1" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
     <!-- Same app code and self-tests as the source-built samples. -->
     <Compile Include="../../Greeter/Shared/*.cs" LinkBase="Shared" />

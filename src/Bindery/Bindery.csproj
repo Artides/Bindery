@@ -1,0 +1,69 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net11.0;net11.0-ios;net11.0-android</TargetFrameworks>
+    <TargetFrameworks Condition="'$(BinderyAppleHost)' == 'false'">net11.0;net11.0-android</TargetFrameworks>
+    <RootNamespace>Bindery</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsAotCompatible>true</IsAotCompatible>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591;NU5100</NoWarn>
+    <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">15.0</SupportedOSPlatformVersion>
+    <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">28</SupportedOSPlatformVersion>
+    <PackageId>Bindery</PackageId>
+    <Description>Contract-first C# bindings for Swift and Kotlin, including the build integration and runtime.</Description>
+    <_BinderyEnginePublishDir>$(MSBuildProjectDirectory)/obj/$(Configuration)/engine/</_BinderyEnginePublishDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Compiled by MAUI consumers using their own version of Microsoft.Maui.Core. -->
+    <Compile Remove="MSBuild/**/*.cs" />
+    <None Remove="MSBuild/**" />
+    <None Include="MSBuild/build/*" Pack="true" PackagePath="build/" />
+    <None Include="MSBuild/integration/*" Pack="true" PackagePath="integration/" />
+    <None Include="MSBuild/buildTransitive/*" Pack="true" PackagePath="buildTransitive/" />
+    <ProjectReference Include="../Bindery.Engine/Bindery.Engine.csproj"
+                      ReferenceOutputAssembly="false" Private="false" PrivateAssets="all" />
+    <InternalsVisibleTo Include="Bindery.Runtime.Tests" />
+  </ItemGroup>
+  <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) != 'ios'">
+    <Compile Remove="Platforms/iOS/**" />
+  </ItemGroup>
+  <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) != 'android'">
+    <Compile Remove="Platforms/Android/**" />
+  </ItemGroup>
+
+  <!-- The Swift core, built by native/apple/BinderyCore/build.sh, travels in the .resources sidecar. -->
+  <PropertyGroup>
+    <BinderyCoreDir>$(BinderyRepoRoot)native/apple/BinderyCore/</BinderyCoreDir>
+    <BinderyCoreXcframework>$(BinderyArtifacts)native/apple/$(Configuration)/BinderyCore.xcframework</BinderyCoreXcframework>
+  </PropertyGroup>
+  <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">
+    <NativeReference Include="$(BinderyCoreXcframework)" Kind="Framework" />
+    <BinderyCoreSources Include="$(BinderyCoreDir)Sources/**/*.swift" />
+  </ItemGroup>
+  <Target Name="BuildBinderyCore" BeforeTargets="BinderyCreateNativeResourcePackage"
+          Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'"
+          Inputs="@(BinderyCoreSources);$(BinderyCoreDir)build.sh" Outputs="$(BinderyCoreXcframework)/Info.plist">
+    <Exec Command="&quot;$(BinderyCoreDir)build.sh&quot; $(Configuration) &quot;$(BinderyArtifacts)native/apple/$(Configuration)&quot;" />
+  </Target>
+
+  <!--
+    The Kotlin core, built by Gradle through the workload's AndroidGradleProject item. Its AAR travels in the
+    package (lib/net11.0-android/) and reaches every app. Kotlin stdlib and coroutines come from NuGet (D16).
+  -->
+  <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+    <AndroidGradleProject Include="$(BinderyRepoRoot)native/android/BinderyCore/build.gradle.kts" ModuleName="bindery-core"
+                          Configuration="$(Configuration)" Bind="false" Pack="true" />
+    <PackageReference Include="Xamarin.KotlinX.Coroutines.Android" Version="1.10.2.3" />
+  </ItemGroup>
+  <Target Name="_BinderyPackEngine" BeforeTargets="_GetPackageFiles">
+    <RemoveDir Directories="$(_BinderyEnginePublishDir)" />
+    <MSBuild Projects="../Bindery.Engine/Bindery.Engine.csproj" Targets="Publish"
+             RemoveProperties="TargetFramework;RuntimeIdentifier;RuntimeIdentifiers;PublishAot;SelfContained;TrimMode"
+             Properties="Configuration=$(Configuration);PublishDir=$(_BinderyEnginePublishDir);PackAsTool=false;UseAppHost=false" />
+    <ItemGroup>
+      <None Include="$(_BinderyEnginePublishDir)**/*" Exclude="$(_BinderyEnginePublishDir)**/*.pdb" Pack="true" PackagePath="tools/%(RecursiveDir)" />
+    </ItemGroup>
+  </Target>
+
+  <Import Project="MSBuild/integration/Bindery.NativeResources.targets" />
+</Project>

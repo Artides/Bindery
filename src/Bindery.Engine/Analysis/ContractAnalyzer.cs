@@ -58,7 +58,7 @@ public sealed class ContractAnalyzer
         _compilation = compilation;
         if (compilation.GetTypeByMetadataName(NativeServiceAttr) is null)
         {
-            _diagnostics.Error(Codes.RuntimeNotFound, "Bindery.Runtime is not referenced: the contract attributes cannot be resolved.");
+            _diagnostics.Error(Codes.RuntimeNotFound, "Bindery is not referenced: the contract attributes cannot be resolved.");
             return null;
         }
         if (!input.NullableEnabled)
@@ -141,87 +141,92 @@ public sealed class ContractAnalyzer
             methods.ToImmutableArray());
     }
 
-    private MethodModel? AnalyzeMethod(INamedTypeSymbol service, IMethodSymbol m, ServiceKind kind, bool serviceMainThread)
+    private MethodModel? AnalyzeMethod(INamedTypeSymbol service, IMethodSymbol method, ServiceKind kind, bool serviceMainThread)
     {
-        string where = $"{service.Name}.{m.Name}";
-        if (m.IsGenericMethod)
+        string methodLocation = $"{service.Name}.{method.Name}";
+        if (method.IsGenericMethod)
         {
-            _diagnostics.Error(Codes.InvalidParameter, $"{where}: generic methods are not supported.", Loc(m));
+            _diagnostics.Error(Codes.InvalidParameter, $"{methodLocation}: generic methods are not supported.", Loc(method));
             return null;
         }
-        if (!m.IsAbstract)
+        if (!method.IsAbstract)
         {
-            _diagnostics.Error(Codes.InvalidContract, $"{where}: default interface implementations are not supported.", Loc(m));
+            _diagnostics.Error(Codes.InvalidContract, $"{methodLocation}: default interface implementations are not supported.", Loc(method));
             return null;
         }
 
-        // Return type: Task, Task<T> or IAsyncEnumerable<T> (D6, D7).
         MethodKind methodKind;
-        TypeRef? result = null;
-        var ret = m.ReturnType as INamedTypeSymbol;
-        string retName = ret?.OriginalDefinition.ToDisplayString() ?? "";
-        switch (retName)
+        TypeRef? resultType = null;
+        var returnType = method.ReturnType as INamedTypeSymbol;
+        string returnTypeDefinition = returnType?.OriginalDefinition.ToDisplayString() ?? "";
+        switch (returnTypeDefinition)
         {
             case "System.Threading.Tasks.Task":
                 methodKind = MethodKind.Void;
                 break;
             case "System.Threading.Tasks.Task<TResult>":
                 methodKind = MethodKind.Value;
-                result = MapType(ret!.TypeArguments[0], m, where + " (return)");
-                if (result is null) return null;
+                var result = returnType!.TypeArguments[0];
+                resultType = kind == ServiceKind.Native && IsNativeView(result)
+                    && result.NullableAnnotation != NullableAnnotation.Annotated
+                    ? new TypeRef(TypeKind.NativeView)
+                    : MapType(result, method, methodLocation + " (return)");
+                if (resultType is null) return null;
                 break;
             case "System.Collections.Generic.IAsyncEnumerable<T>":
                 if (kind == ServiceKind.Managed)
                 {
-                    _diagnostics.Error(Codes.ManagedStream, $"{where}: [ManagedService] methods cannot return IAsyncEnumerable<T> in this version.", Loc(m));
+                    _diagnostics.Error(Codes.ManagedStream, $"{methodLocation}: [ManagedService] methods cannot return IAsyncEnumerable<T> in this version.", Loc(method));
                     return null;
                 }
                 methodKind = MethodKind.Stream;
-                result = MapType(ret!.TypeArguments[0], m, where + " (element)");
-                if (result is null) return null;
+                resultType = MapType(returnType!.TypeArguments[0], method, methodLocation + " (element)");
+                if (resultType is null) return null;
                 break;
             default:
                 _diagnostics.Error(Codes.SynchronousMethod,
-                    $"{where}: contract methods must return Task, Task<T> or IAsyncEnumerable<T> (found {m.ReturnType.ToDisplayString()}). Synchronous calls would block or deadlock on the main thread.", Loc(m));
+                    $"{methodLocation}: contract methods must return Task, Task<T> or IAsyncEnumerable<T> (found {method.ReturnType.ToDisplayString()}). Synchronous calls would block or deadlock on the main thread.", Loc(method));
                 return null;
         }
 
-        // Parameters; CancellationToken optional and last.
         var parameters = ImmutableArray.CreateBuilder<ParameterModel>();
-        bool hasToken = false;
-        for (int i = 0; i < m.Parameters.Length; i++)
+        bool hasCancellationToken = false;
+        for (int parameterIndex = 0; parameterIndex < method.Parameters.Length; parameterIndex++)
         {
-            var p = m.Parameters[i];
-            if (p.RefKind != RefKind.None || p.IsParams)
+            var parameter = method.Parameters[parameterIndex];
+            if (parameter.RefKind != RefKind.None || parameter.IsParams)
             {
-                _diagnostics.Error(Codes.InvalidParameter, $"{where}: parameter '{p.Name}' cannot be ref, out, in or params.", Loc(p));
+                _diagnostics.Error(Codes.InvalidParameter, $"{methodLocation}: parameter '{parameter.Name}' cannot be ref, out, in or params.", Loc(parameter));
                 return null;
             }
-            if (p.Type.ToDisplayString() == "System.Threading.CancellationToken")
+            if (parameter.Type.ToDisplayString() == "System.Threading.CancellationToken")
             {
-                if (i != m.Parameters.Length - 1 || hasToken)
+                if (parameterIndex != method.Parameters.Length - 1 || hasCancellationToken)
                 {
-                    _diagnostics.Error(Codes.CancellationTokenPosition, $"{where}: CancellationToken must be the last parameter and appear once.", Loc(p));
+                    _diagnostics.Error(Codes.CancellationTokenPosition, $"{methodLocation}: CancellationToken must be the last parameter and appear once.", Loc(parameter));
                     return null;
                 }
-                hasToken = true;
+                hasCancellationToken = true;
                 continue;
             }
-            var t = MapType(p.Type, p, $"{where}({p.Name})");
-            if (t is null) return null;
-            parameters.Add(new ParameterModel(p.Name, t));
+            var parameterType = MapType(parameter.Type, parameter, $"{methodLocation}({parameter.Name})");
+            if (parameterType is null) return null;
+            parameters.Add(new ParameterModel(parameter.Name, parameterType));
         }
 
-        string id = Attribute(m, NativeMethodAttr)?.ConstructorArguments.FirstOrDefault().Value as string
-                    ?? Naming.CamelCase(Naming.WithoutAsyncSuffix(m.Name));
+        string id = Attribute(method, NativeMethodAttr)?.ConstructorArguments.FirstOrDefault().Value as string
+                    ?? Naming.CamelCase(Naming.WithoutAsyncSuffix(method.Name));
         if (!Naming.IsValidId(id) || id.Contains('/'))
         {
-            _diagnostics.Error(Codes.InvalidName, $"{where}: Method ID '{id}' may contain only ASCII letters, digits, '.', '-' and '_'.", Loc(m));
+            _diagnostics.Error(Codes.InvalidName, $"{methodLocation}: Method ID '{id}' may contain only ASCII letters, digits, '.', '-' and '_'.", Loc(method));
             return null;
         }
-        bool mainThread = serviceMainThread || Attribute(m, MainThreadAttr) is not null;
-        return new MethodModel(m.Name, id, methodKind, result, parameters.ToImmutable(), hasToken, mainThread);
+        bool mainThread = serviceMainThread || Attribute(method, MainThreadAttr) is not null;
+        return new MethodModel(method.Name, id, methodKind, resultType, parameters.ToImmutable(), hasCancellationToken, mainThread);
     }
+
+    private static bool IsNativeView(ITypeSymbol type) =>
+        type.WithNullableAnnotation(NullableAnnotation.NotAnnotated).ToDisplayString() == "Bindery.NativeView";
 
     private TypeRef? MapType(ITypeSymbol type, ISymbol owner, string where)
     {
@@ -233,6 +238,12 @@ public sealed class ContractAnalyzer
         }
         else if (type.IsReferenceType && type.NullableAnnotation == NullableAnnotation.Annotated)
             nullable = true;
+
+        if (IsNativeView(type))
+        {
+            _diagnostics.Error(Codes.UnsupportedType, $"{where}: NativeView is supported only as the direct non-null Task<NativeView> result of a [NativeService] method.", Loc(owner));
+            return null;
+        }
 
         TypeRef? Simple(TypeKind k) => new(k, nullable);
 

@@ -30,19 +30,19 @@ public static class Naming
     /// <summary><c>Contoso.Payments</c> → <c>ContosoPayments</c> (Swift module, framework, Gradle module).</summary>
     public static string ModuleName(string packageId)
     {
-        var sb = new StringBuilder();
+        var moduleName = new StringBuilder();
         bool upper = true;
         foreach (char c in packageId)
         {
             if (char.IsLetterOrDigit(c))
             {
-                sb.Append(upper ? char.ToUpperInvariant(c) : c);
+                moduleName.Append(upper ? char.ToUpperInvariant(c) : c);
                 upper = false;
             }
             else upper = true;
         }
-        if (sb.Length == 0 || char.IsDigit(sb[0])) sb.Insert(0, 'M');
-        return sb.ToString();
+        if (moduleName.Length == 0 || char.IsDigit(moduleName[0])) moduleName.Insert(0, 'M');
+        return moduleName.ToString();
     }
 
     public static bool IsValidId(string id) =>

@@ -1,7 +1,7 @@
 // Bindery core — lifecycle hooks forwarded by the host app (§4.5).
 //
-// The host forwards URLs and push events through BinderyLifecycle in .NET (one line per hook,
-// none with Bindery.Maui). They arrive as requests to the reserved service "bindery/lifecycle",
+// The host forwards URLs and push events through BinderyLifecycle in .NET. MAUI apps can register
+// URL forwarding with UseBinderyLifecycle. Events arrive as requests to the reserved service "bindery/lifecycle",
 // so the fixed C surface does not grow.
 
 import Foundation

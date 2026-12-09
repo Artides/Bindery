@@ -13,7 +13,7 @@ public static class SelfTests
 
     /// <param name="disposeContainer">Disposes the DI container: the last check, it ends the Bindery session.</param>
     /// <param name="openSystemUrl">Opens a URL through the OS, so that it comes back through the host's lifecycle hook.</param>
-    public static async Task<bool> RunAsync(IGreeterService greeter, Func<ValueTask> disposeContainer, Func<string, Task>? openSystemUrl = null)
+    public static async Task<bool> RunAsync(IGreeterService greeter, Func<ValueTask> disposeContainer, Func<string, Task>? openSystemUrl = null, Func<Task>? showNativePanel = null)
     {
         var tests = new (string Name, Func<Task> Body)[]
         {
@@ -175,6 +175,10 @@ public static class SelfTests
                         await Task.WhenAll(Enumerable.Range(done, 500).Select(i => greeter.AddAsync(i, 1)));
                 }
             }),
+            ("native-view", async () =>
+            {
+                if (showNativePanel is not null) await showNativePanel();
+            }),
             ("dispose-fails-pending", async () =>
             {
                 var pending = greeter.WaitForCancellationAsync();
@@ -222,7 +226,7 @@ public static class SelfTests
 
     /// <summary>
     /// Opens a <c>greeter://</c> URL through the system (<paramref name="openUrl"/>) and waits until the handler
-    /// receives it: the URL goes through the host's real hook, the scene delegate line or Bindery.Maui.
+    /// receives it: the URL goes through the host's real hook, the scene delegate line or a MAUI lifecycle callback.
     /// </summary>
     public static async Task<bool> SystemUrlAsync(IGreeterService greeter, Func<string, Task> openUrl)
     {

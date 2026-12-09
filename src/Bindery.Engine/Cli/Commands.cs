@@ -24,7 +24,7 @@ public static class Commands
         if (IsInternal(args))
         {
             var options = GenerateOptions.Parse(args);
-            return Program.Report(GenerateCommand.Run(options), options.Verbose, options.DryRun);
+            return Program.Report(GenerateCommand.GenerateBindings(options), options.Verbose, options.DryRun);
         }
         var o = CliOptions.Parse(args);
         var engineArgs = new List<string>();

@@ -4,7 +4,7 @@ using Bindery.Engine.Model;
 
 namespace Bindery.Engine.Tests;
 
-/// <summary>Analyzes contract source text in memory, against the real Bindery.Runtime attributes.</summary>
+/// <summary>Analyzes contract source text in memory, against the real Bindery attributes.</summary>
 internal static class Contracts
 {
     public static readonly string[] References =

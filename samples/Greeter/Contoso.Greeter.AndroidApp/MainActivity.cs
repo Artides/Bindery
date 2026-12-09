@@ -34,7 +34,24 @@ public sealed class MainActivity : Activity
         var greeter = s_services.GetRequiredService<IGreeterService>();
         _ = Task.Run(async () =>
         {
-            bool ok = await SelfTests.RunAsync(greeter, s_services.DisposeAsync, SystemUrl.OpenAsync);
+            bool ok = await SelfTests.RunAsync(greeter, s_services.DisposeAsync, SystemUrl.OpenAsync, async () =>
+            {
+                var result = await greeter.CreatePanelAsync();
+                var displayed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                RunOnUiThread(() =>
+                {
+                    try
+                    {
+                        var panel = (TextView)result.View;
+                        if (panel.Text != "Created in Kotlin") throw new InvalidOperationException("Unexpected native panel");
+                        panel.Text = "Updated in C#";
+                        SetContentView(panel);
+                        displayed.SetResult();
+                    }
+                    catch (Exception ex) { displayed.SetException(ex); }
+                });
+                await displayed.Task;
+            });
             RunOnUiThread(() => label.Text = ok ? "All self-tests passed" : "Self-tests FAILED (see logcat)");
         });
     }

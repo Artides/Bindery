@@ -50,6 +50,9 @@ public interface IGreeterService
     [MainThread]
     Task<bool> IsOnMainThreadAsync();
 
+    [MainThread]
+    Task<NativeView> CreatePanelAsync(CancellationToken cancellationToken = default);
+
     Task<bool> IsOnMainThreadUnannotatedAsync();
 
     /// <summary>Presents a view controller titled <paramref name="title"/> through the context, then dismisses it.</summary>

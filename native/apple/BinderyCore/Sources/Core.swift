@@ -1,6 +1,16 @@
 // Bindery core — router, request dispatch, event streams, cancellation and calls to .NET services.
 
 import Foundation
+#if canImport(UIKit)
+import UIKit
+
+/// Holds the view strongly while the reply travels to the transport.
+public struct BinderyView: @unchecked Sendable {
+    fileprivate let view: UIView
+
+    public init(_ view: UIView) { self.view = view }
+}
+#endif
 
 /// A request delivered to a generated dispatcher.
 public struct BinderyCall: @unchecked Sendable {
@@ -26,6 +36,9 @@ public enum BinderyReply: Sendable {
     case empty
     /// The encoded JSON of the return value.
     case value(Data)
+#if canImport(UIKit)
+    case nativeView(BinderyView)
+#endif
     /// Encoded JSON elements of an event stream.
     case stream(AsyncThrowingStream<Data, Error>)
 
@@ -110,11 +123,11 @@ public final class BinderyCore: @unchecked Sendable {
 
     // MARK: Transport
 
-    private func emit(_ message: Data) {
+    private func emit(_ message: Data, view: UnsafeMutableRawPointer? = nil) {
         let cb = lock.withLock { callback }
         guard let cb else { return }
         message.withUnsafeBytes { raw in
-            cb(raw.bindMemory(to: UInt8.self).baseAddress, Int32(raw.count))
+            cb(raw.bindMemory(to: UInt8.self).baseAddress, Int32(raw.count), view)
         }
     }
 
@@ -168,6 +181,15 @@ public final class BinderyCore: @unchecked Sendable {
                 emit(EnvelopeWriter.ok(id: call.id, payload: nil))
             case .value(let payload):
                 emit(EnvelopeWriter.ok(id: call.id, payload: payload))
+#if canImport(UIKit)
+            case .nativeView(let result):
+                try Task.checkCancellation()
+                // Swift owns this retain and releases it even if .NET drops a late response.
+                // The managed peer acquires its own ownership before the callback returns.
+                let reference = Unmanaged.passRetained(result.view)
+                defer { reference.release() }
+                emit(EnvelopeWriter.ok(id: call.id, payload: nil), view: reference.toOpaque())
+#endif
             case .stream(let stream):
                 lock.withLock { _ = streamingIds.insert(call.id) }
                 for try await element in stream {

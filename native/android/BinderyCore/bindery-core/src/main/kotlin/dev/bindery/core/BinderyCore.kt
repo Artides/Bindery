@@ -3,11 +3,12 @@
 //
 //   static int  initialize(Context context, int abiVersion)   called from C# (hand-written JNI)
 //   static void send(byte[] message)                          called from C#
-//   static native void onMessage(byte[] message)              bound to [UnmanagedCallersOnly] with RegisterNatives
+//   static native void onMessage(byte[] message, View view)              bound to [UnmanagedCallersOnly] with RegisterNatives
 
 package dev.bindery.core
 
 import android.content.Context
+import android.view.View
 import android.util.Log
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CancellationException
@@ -43,6 +44,8 @@ public sealed class BinderyReply {
 
     /** The JSON value of the return value (`JSONObject.NULL` for a null result). */
     public class Value(public val json: Any) : BinderyReply()
+
+    public class NativeView(public val view: View) : BinderyReply()
 
     /** JSON values of the elements of an event stream. */
     public class Stream(public val events: Flow<Any>) : BinderyReply()
@@ -103,7 +106,7 @@ public object BinderyCore {
     }
 
     /** Bound to an `[UnmanagedCallersOnly]` C# method with RegisterNatives. */
-    @JvmStatic private external fun onMessage(message: ByteArray)
+    @JvmStatic private external fun onMessage(message: ByteArray, view: View?)
 
     // ---------------------------------------------------------------- registration
 
@@ -136,9 +139,9 @@ public object BinderyCore {
 
     // ---------------------------------------------------------------- transport
 
-    private fun emit(message: ByteArray) {
+    private fun emit(message: ByteArray, view: View? = null) {
         if (!attached) return
-        onMessage(message)
+        onMessage(message, view)
     }
 
     private fun receive(message: ByteArray) {
@@ -194,6 +197,7 @@ public object BinderyCore {
             when (val reply = dispatcher.dispatch(call)) {
                 is BinderyReply.Empty -> emit(EnvelopeWriter.ok(call.id, null))
                 is BinderyReply.Value -> emit(EnvelopeWriter.ok(call.id, reply.json))
+                is BinderyReply.NativeView -> emit(EnvelopeWriter.ok(call.id, null), reply.view)
                 is BinderyReply.Stream -> {
                     synchronized(lock) { streaming.add(call.id) }
                     reply.events.collect { emit(EnvelopeWriter.event(call.id, it)) }

@@ -50,17 +50,17 @@ public static class SyncCommand
 
     public sealed record SyncResult(string Revision, IReadOnlyList<ContractChange>? Changes, DiagnosticBag Diagnostics);
 
-    public static SyncResult Compare(GenerateOptions o, string revision)
+    public static SyncResult Compare(GenerateOptions options, string revision)
     {
         var diagnostics = new DiagnosticBag();
-        BinderyConfig config = BinderyConfig.Load(o.ProjectDir);
+        BinderyConfig config = BinderyConfig.Load(options.ProjectDir);
 
-        var currentInput = new AnalysisInput(o.PackageId, config.Module.Prefix, config.Module.Name, o.RootNamespace,
-            o.Sources.Where(s => o.CSharpOut is null || !s.StartsWith(o.CSharpOut, StringComparison.Ordinal)).ToList(), o.References, o.Defines, o.Nullable);
+        var currentInput = new AnalysisInput(options.PackageId, config.Module.Prefix, config.Module.Name, options.RootNamespace,
+            options.Sources.Where(s => options.CSharpOut is null || !s.StartsWith(options.CSharpOut, StringComparison.Ordinal)).ToList(), options.References, options.Defines, options.Nullable);
         var current = new ContractAnalyzer(diagnostics).Analyze(currentInput);
         if (current is null || diagnostics.HasErrors) return new SyncResult(revision, null, diagnostics);
 
-        var git = Git.Snapshot(o.ProjectDir, revision);
+        var git = Git.Snapshot(options.ProjectDir, revision);
         if (git.Error is not null)
         {
             diagnostics.Add(new Diagnostic(Codes.GitUnavailable, Severity.Error, git.Error));
@@ -72,7 +72,7 @@ public static class SyncCommand
             PrefixOverride = baseConfig.Module.Prefix,
             ModuleNameOverride = baseConfig.Module.Name,
             // Files MSBuild generates under obj/ (global usings, assembly info) are not in git: reuse them.
-            SourceFiles = currentInput.SourceFiles.Where(f => IsBuildGenerated(f, o.ProjectDir)).ToList(),
+            SourceFiles = currentInput.SourceFiles.Where(f => IsBuildGenerated(f, options.ProjectDir)).ToList(),
             InMemorySources = git.Sources,
         };
         var baseDiagnostics = new DiagnosticBag();

@@ -25,8 +25,6 @@ public sealed class CSharpGenerator(ModuleModel module, TargetPlatform platform)
         return files;
     }
 
-    // ------------------------------------------------------------------ types
-
     private string FullName(TypeRef t) => t.Kind switch
     {
         TypeKind.Dto => "global::" + module.Dtos.First(d => d.Name == t.Name).FullName,
@@ -42,10 +40,11 @@ public sealed class CSharpGenerator(ModuleModel module, TargetPlatform platform)
         _ => false,
     };
 
-    public string CSharpType(TypeRef t)
+    public string CSharpType(TypeRef type)
     {
-        string core = t.Kind switch
+        string core = type.Kind switch
         {
+            TypeKind.NativeView => "global::Bindery.NativeView",
             TypeKind.Bool => "bool",
             TypeKind.String => "string",
             TypeKind.Int32 => "int",
@@ -57,125 +56,122 @@ public sealed class CSharpGenerator(ModuleModel module, TargetPlatform platform)
             TypeKind.DateTimeOffset => "global::System.DateTimeOffset",
             TypeKind.Guid => "global::System.Guid",
             TypeKind.Bytes => "byte[]",
-            TypeKind.Enum or TypeKind.Dto => FullName(t),
-            TypeKind.List => t.CollectionShape switch
+            TypeKind.Enum or TypeKind.Dto => FullName(type),
+            TypeKind.List => type.CollectionShape switch
             {
-                "Array" => CSharpType(t.Element!) + "[]",
-                "ReadOnlyList" => $"global::System.Collections.Generic.IReadOnlyList<{CSharpType(t.Element!)}>",
-                _ => $"global::System.Collections.Generic.List<{CSharpType(t.Element!)}>",
+                "Array" => CSharpType(type.Element!) + "[]",
+                "ReadOnlyList" => $"global::System.Collections.Generic.IReadOnlyList<{CSharpType(type.Element!)}>",
+                _ => $"global::System.Collections.Generic.List<{CSharpType(type.Element!)}>",
             },
-            TypeKind.Dictionary => $"global::System.Collections.Generic.Dictionary<string, {CSharpType(t.Element!)}>",
-            _ => throw new InvalidOperationException(t.Kind.ToString()),
+            TypeKind.Dictionary => $"global::System.Collections.Generic.Dictionary<string, {CSharpType(type.Element!)}>",
+            _ => throw new InvalidOperationException(type.Kind.ToString()),
         };
-        return t.Nullable ? core + "?" : core;
+        return type.Nullable ? core + "?" : core;
     }
 
-    // ------------------------------------------------------------------ codec
-
-    private void EmitWrite(CodeWriter cw, TypeRef t, string expr, string w, int depth = 0)
+    private void EmitWriteValue(CodeWriter code, TypeRef valueType, string valueExpression, string writerExpression, int nestingDepth = 0)
     {
-        if (t.Nullable)
+        if (valueType.Nullable)
         {
-            cw.Line($"if ({expr} is null) {w}.WriteNullValue();");
-            cw.Open("else");
-            EmitWrite(cw, t.NonNullable, IsValueType(t) ? $"{expr}.Value" : expr, w, depth);
-            cw.Close();
+            code.Line($"if ({valueExpression} is null) {writerExpression}.WriteNullValue();");
+            code.Open("else");
+            EmitWriteValue(code, valueType.NonNullable, IsValueType(valueType) ? $"{valueExpression}.Value" : valueExpression, writerExpression, nestingDepth);
+            code.Close();
             return;
         }
-        string v = $"__v{depth}";
-        switch (t.Kind)
+        string elementVariable = $"__v{nestingDepth}";
+        switch (valueType.Kind)
         {
-            case TypeKind.Bool: cw.Line($"{w}.WriteBooleanValue({expr});"); break;
-            case TypeKind.String: cw.Line($"{w}.WriteStringValue({expr});"); break;
+            case TypeKind.Bool: code.Line($"{writerExpression}.WriteBooleanValue({valueExpression});"); break;
+            case TypeKind.String: code.Line($"{writerExpression}.WriteStringValue({valueExpression});"); break;
             case TypeKind.Int32:
-            case TypeKind.Int64: cw.Line($"{w}.WriteNumberValue({expr});"); break;
-            case TypeKind.Single: cw.Line($"global::Bindery.Runtime.BinderyJson.WriteSingle({w}, {expr});"); break;
-            case TypeKind.Double: cw.Line($"global::Bindery.Runtime.BinderyJson.WriteDouble({w}, {expr});"); break;
-            case TypeKind.Decimal: cw.Line($"global::Bindery.Runtime.BinderyJson.WriteDecimal({w}, {expr});"); break;
-            case TypeKind.DateTime: cw.Line($"global::Bindery.Runtime.BinderyJson.WriteDateTime({w}, {expr});"); break;
-            case TypeKind.DateTimeOffset: cw.Line($"global::Bindery.Runtime.BinderyJson.WriteDateTimeOffset({w}, {expr});"); break;
-            case TypeKind.Guid: cw.Line($"global::Bindery.Runtime.BinderyJson.WriteGuid({w}, {expr});"); break;
-            case TypeKind.Bytes: cw.Line($"global::Bindery.Runtime.BinderyJson.WriteBytes({w}, {expr});"); break;
+            case TypeKind.Int64: code.Line($"{writerExpression}.WriteNumberValue({valueExpression});"); break;
+            case TypeKind.Single: code.Line($"global::Bindery.Runtime.BinderyJson.WriteSingle({writerExpression}, {valueExpression});"); break;
+            case TypeKind.Double: code.Line($"global::Bindery.Runtime.BinderyJson.WriteDouble({writerExpression}, {valueExpression});"); break;
+            case TypeKind.Decimal: code.Line($"global::Bindery.Runtime.BinderyJson.WriteDecimal({writerExpression}, {valueExpression});"); break;
+            case TypeKind.DateTime: code.Line($"global::Bindery.Runtime.BinderyJson.WriteDateTime({writerExpression}, {valueExpression});"); break;
+            case TypeKind.DateTimeOffset: code.Line($"global::Bindery.Runtime.BinderyJson.WriteDateTimeOffset({writerExpression}, {valueExpression});"); break;
+            case TypeKind.Guid: code.Line($"global::Bindery.Runtime.BinderyJson.WriteGuid({writerExpression}, {valueExpression});"); break;
+            case TypeKind.Bytes: code.Line($"global::Bindery.Runtime.BinderyJson.WriteBytes({writerExpression}, {valueExpression});"); break;
             case TypeKind.Enum:
-            case TypeKind.Dto: cw.Line($"{Codec}.Write_{t.Name}({w}, {expr});"); break;
+            case TypeKind.Dto: code.Line($"{Codec}.Write_{valueType.Name}({writerExpression}, {valueExpression});"); break;
             case TypeKind.List:
-                cw.Line($"{w}.WriteStartArray();");
-                cw.Open($"foreach (var {v} in {expr})");
-                EmitWrite(cw, t.Element!, v, w, depth + 1);
-                cw.Close();
-                cw.Line($"{w}.WriteEndArray();");
+                code.Line($"{writerExpression}.WriteStartArray();");
+                code.Open($"foreach (var {elementVariable} in {valueExpression})");
+                EmitWriteValue(code, valueType.Element!, elementVariable, writerExpression, nestingDepth + 1);
+                code.Close();
+                code.Line($"{writerExpression}.WriteEndArray();");
                 break;
             case TypeKind.Dictionary:
-                cw.Line($"{w}.WriteStartObject();");
-                cw.Open($"foreach (var {v} in {expr})");
-                cw.Line($"{w}.WritePropertyName({v}.Key);");
-                EmitWrite(cw, t.Element!, $"{v}.Value", w, depth + 1);
-                cw.Close();
-                cw.Line($"{w}.WriteEndObject();");
+                code.Line($"{writerExpression}.WriteStartObject();");
+                code.Open($"foreach (var {elementVariable} in {valueExpression})");
+                code.Line($"{writerExpression}.WritePropertyName({elementVariable}.Key);");
+                EmitWriteValue(code, valueType.Element!, $"{elementVariable}.Value", writerExpression, nestingDepth + 1);
+                code.Close();
+                code.Line($"{writerExpression}.WriteEndObject();");
                 break;
         }
     }
 
-    private string ReadExpr(TypeRef t, string r, int depth = 0)
+    private string ReadValueExpression(TypeRef valueType, string readerExpression, int nestingDepth = 0)
     {
-        if (t.Nullable)
+        if (valueType.Nullable)
         {
-            string inner = ReadExpr(t.NonNullable, r, depth);
-            string type = CSharpType(t);
-            return $"({r}.TokenType == global::System.Text.Json.JsonTokenType.Null ? default({type}) : ({type})({inner}))";
+            string nonNullableExpression = ReadValueExpression(valueType.NonNullable, readerExpression, nestingDepth);
+            string type = CSharpType(valueType);
+            return $"({readerExpression}.TokenType == global::System.Text.Json.JsonTokenType.Null ? default({type}) : ({type})({nonNullableExpression}))";
         }
-        const string J = "global::Bindery.Runtime.BinderyJson";
-        string inner2 = $"__r{depth + 1}";
-        return t.Kind switch
+        const string jsonCodec = "global::Bindery.Runtime.BinderyJson";
+        string elementReaderVariable = $"__r{nestingDepth + 1}";
+        return valueType.Kind switch
         {
-            TypeKind.Bool => $"{J}.ReadBoolean(ref {r})",
-            TypeKind.String => $"{J}.ReadString(ref {r})",
-            TypeKind.Int32 => $"{J}.ReadInt32(ref {r})",
-            TypeKind.Int64 => $"{J}.ReadInt64(ref {r})",
-            TypeKind.Single => $"{J}.ReadSingle(ref {r})",
-            TypeKind.Double => $"{J}.ReadDouble(ref {r})",
-            TypeKind.Decimal => $"{J}.ReadDecimal(ref {r})",
-            TypeKind.DateTime => $"{J}.ReadDateTime(ref {r})",
-            TypeKind.DateTimeOffset => $"{J}.ReadDateTimeOffset(ref {r})",
-            TypeKind.Guid => $"{J}.ReadGuid(ref {r})",
-            TypeKind.Bytes => $"{J}.ReadBytes(ref {r})",
-            TypeKind.Enum or TypeKind.Dto => $"{Codec}.Read_{t.Name}(ref {r})",
-            TypeKind.List => $"{J}.ReadList<{CSharpType(t.Element!)}>(ref {r}, static (ref global::System.Text.Json.Utf8JsonReader {inner2}) => {ReadExpr(t.Element!, inner2, depth + 1)})"
-                             + (t.CollectionShape == "Array" ? ".ToArray()" : ""),
-            TypeKind.Dictionary => $"{J}.ReadDictionary<{CSharpType(t.Element!)}>(ref {r}, static (ref global::System.Text.Json.Utf8JsonReader {inner2}) => {ReadExpr(t.Element!, inner2, depth + 1)})",
+            TypeKind.Bool => $"{jsonCodec}.ReadBoolean(ref {readerExpression})",
+            TypeKind.String => $"{jsonCodec}.ReadString(ref {readerExpression})",
+            TypeKind.Int32 => $"{jsonCodec}.ReadInt32(ref {readerExpression})",
+            TypeKind.Int64 => $"{jsonCodec}.ReadInt64(ref {readerExpression})",
+            TypeKind.Single => $"{jsonCodec}.ReadSingle(ref {readerExpression})",
+            TypeKind.Double => $"{jsonCodec}.ReadDouble(ref {readerExpression})",
+            TypeKind.Decimal => $"{jsonCodec}.ReadDecimal(ref {readerExpression})",
+            TypeKind.DateTime => $"{jsonCodec}.ReadDateTime(ref {readerExpression})",
+            TypeKind.DateTimeOffset => $"{jsonCodec}.ReadDateTimeOffset(ref {readerExpression})",
+            TypeKind.Guid => $"{jsonCodec}.ReadGuid(ref {readerExpression})",
+            TypeKind.Bytes => $"{jsonCodec}.ReadBytes(ref {readerExpression})",
+            TypeKind.Enum or TypeKind.Dto => $"{Codec}.Read_{valueType.Name}(ref {readerExpression})",
+            TypeKind.List => $"{jsonCodec}.ReadList<{CSharpType(valueType.Element!)}>(ref {readerExpression}, static (ref global::System.Text.Json.Utf8JsonReader {elementReaderVariable}) => {ReadValueExpression(valueType.Element!, elementReaderVariable, nestingDepth + 1)})"
+                             + (valueType.CollectionShape == "Array" ? ".ToArray()" : ""),
+            TypeKind.Dictionary => $"{jsonCodec}.ReadDictionary<{CSharpType(valueType.Element!)}>(ref {readerExpression}, static (ref global::System.Text.Json.Utf8JsonReader {elementReaderVariable}) => {ReadValueExpression(valueType.Element!, elementReaderVariable, nestingDepth + 1)})",
             _ => throw new InvalidOperationException(),
         };
     }
 
-    /// <summary>Emits the body that reads a JSON object of named fields into locals.</summary>
-    private void EmitReadObject(CodeWriter cw, string typeLabel, IReadOnlyList<(string Json, string Local, TypeRef Type)> fields, string r)
+    private void EmitReadObjectFields(CodeWriter code, string typeLabel, IReadOnlyList<(string Json, string Local, TypeRef Type)> fields, string readerExpression)
     {
-        foreach (var f in fields)
+        foreach (var field in fields)
         {
-            cw.Line($"{CSharpType(f.Type)} {f.Local} = default{(f.Type.Nullable || IsValueType(f.Type) ? "" : "!")};");
-            if (!f.Type.Nullable) cw.Line($"bool {f.Local}_set = false;");
+            code.Line($"{CSharpType(field.Type)} {field.Local} = default{(field.Type.Nullable || IsValueType(field.Type) ? "" : "!")};");
+            if (!field.Type.Nullable) code.Line($"bool {field.Local}_set = false;");
         }
-        cw.Line($"global::Bindery.Runtime.BinderyJson.Expect(ref {r}, global::System.Text.Json.JsonTokenType.StartObject);");
-        cw.Open("while (true)");
-        cw.Line($"global::Bindery.Runtime.BinderyJson.Next(ref {r});");
-        cw.Line($"if ({r}.TokenType == global::System.Text.Json.JsonTokenType.EndObject) break;");
-        string prefix = "if";
-        foreach (var f in fields)
+        code.Line($"global::Bindery.Runtime.BinderyJson.Expect(ref {readerExpression}, global::System.Text.Json.JsonTokenType.StartObject);");
+        code.Open("while (true)");
+        code.Line($"global::Bindery.Runtime.BinderyJson.Next(ref {readerExpression});");
+        code.Line($"if ({readerExpression}.TokenType == global::System.Text.Json.JsonTokenType.EndObject) break;");
+        string branchKeyword = "if";
+        foreach (var field in fields)
         {
-            cw.Open($"{prefix} ({r}.ValueTextEquals(\"{f.Json}\"u8))");
-            cw.Line($"global::Bindery.Runtime.BinderyJson.Next(ref {r});");
-            cw.Line($"{f.Local} = {ReadExpr(f.Type, r)};");
-            if (!f.Type.Nullable) cw.Line($"{f.Local}_set = true;");
-            cw.Close();
-            prefix = "else if";
+            code.Open($"{branchKeyword} ({readerExpression}.ValueTextEquals(\"{field.Json}\"u8))");
+            code.Line($"global::Bindery.Runtime.BinderyJson.Next(ref {readerExpression});");
+            code.Line($"{field.Local} = {ReadValueExpression(field.Type, readerExpression)};");
+            if (!field.Type.Nullable) code.Line($"{field.Local}_set = true;");
+            code.Close();
+            branchKeyword = "else if";
         }
-        if (fields.Count > 0) cw.Open("else");
-        cw.Line($"global::Bindery.Runtime.BinderyJson.Next(ref {r});");
-        cw.Line($"{r}.Skip(); // unknown fields are ignored");
-        if (fields.Count > 0) cw.Close();
-        cw.Close();
-        foreach (var f in fields.Where(f => !f.Type.Nullable))
-            cw.Line($"if (!{f.Local}_set) throw global::Bindery.Runtime.BinderyJson.MissingProperty(\"{typeLabel}\", \"{f.Json}\");");
+        if (fields.Count > 0) code.Open("else");
+        code.Line($"global::Bindery.Runtime.BinderyJson.Next(ref {readerExpression});");
+        code.Line($"{readerExpression}.Skip(); // unknown fields are ignored");
+        if (fields.Count > 0) code.Close();
+        code.Close();
+        foreach (var field in fields.Where(field => !field.Type.Nullable))
+            code.Line($"if (!{field.Local}_set) throw global::Bindery.Runtime.BinderyJson.MissingProperty(\"{typeLabel}\", \"{field.Json}\");");
     }
 
     private string GenerateCodec()
@@ -211,14 +207,14 @@ public sealed class CSharpGenerator(ModuleModel module, TargetPlatform platform)
             foreach (var p in d.Properties)
             {
                 cw.Line($"w.WritePropertyName(\"{p.JsonName}\"u8);");
-                EmitWrite(cw, p.Type, $"v.{p.CSharpName}", "w");
+                EmitWriteValue(cw, p.Type, $"v.{p.CSharpName}", "w");
             }
             cw.Line("w.WriteEndObject();");
             cw.Close();
 
             cw.Open($"public static {type} Read_{d.Name}(ref global::System.Text.Json.Utf8JsonReader r)");
             var fields = d.Properties.Select(p => (p.JsonName, "p_" + p.CSharpName, p.Type)).ToList();
-            EmitReadObject(cw, d.Name, fields, "r");
+            EmitReadObjectFields(cw, d.Name, fields, "r");
             if (d.ConstructorParameters.Length > 0)
             {
                 cw.Line($"return new {type}({string.Join(", ", d.ConstructorParameters.Select(n => "p_" + n))});");
@@ -238,9 +234,7 @@ public sealed class CSharpGenerator(ModuleModel module, TargetPlatform platform)
         return cw.ToString();
     }
 
-    // ------------------------------------------------------------------ services
-
-    private static string ParamList(MethodModel m, Func<TypeRef, string> type)
+    private static string FormatParameterList(MethodModel m, Func<TypeRef, string> type)
     {
         var parts = m.Parameters.Select(p => $"{type(p.Type)} {Naming.CSharpIdentifier(p.Name)}").ToList();
         if (m.HasCancellationToken) parts.Add("global::System.Threading.CancellationToken cancellationToken");
@@ -262,7 +256,7 @@ public sealed class CSharpGenerator(ModuleModel module, TargetPlatform platform)
 
         foreach (var s in module.NativeServices)
         {
-            if (platform == TargetPlatform.None) EmitStub(cw, s);
+            if (platform == TargetPlatform.None) EmitUnsupportedPlatformStub(cw, s);
             else EmitProxy(cw, s);
         }
         if (platform != TargetPlatform.None)
@@ -280,7 +274,7 @@ public sealed class CSharpGenerator(ModuleModel module, TargetPlatform platform)
         foreach (var m in s.Methods)
         {
             cw.Line();
-            cw.Open($"public {ReturnType(m)} {m.CSharpName}({ParamList(m, CSharpType)})");
+            cw.Open($"public {ReturnType(m)} {m.CSharpName}({FormatParameterList(m, CSharpType)})");
             string writer = "null";
             if (m.Parameters.Length > 0)
             {
@@ -291,7 +285,7 @@ public sealed class CSharpGenerator(ModuleModel module, TargetPlatform platform)
                 foreach (var p in m.Parameters)
                 {
                     cw.Line($"__w.WritePropertyName(\"{p.Name}\"u8);");
-                    EmitWrite(cw, p.Type, Naming.CSharpIdentifier(p.Name), "__w");
+                    EmitWriteValue(cw, p.Type, Naming.CSharpIdentifier(p.Name), "__w");
                 }
                 cw.Line("__w.WriteEndObject();");
                 cw.Outdent();
@@ -304,11 +298,14 @@ public sealed class CSharpGenerator(ModuleModel module, TargetPlatform platform)
                 case MethodKind.Void:
                     cw.Line($"return messenger.InvokeAsync(ServiceId, \"{m.Id}\", {writer}, {ct});");
                     break;
+                case MethodKind.Value when m.Result!.Kind == TypeKind.NativeView:
+                    cw.Line($"return messenger.InvokeNativeViewAsync(ServiceId, \"{m.Id}\", {writer}, {ct});");
+                    break;
                 case MethodKind.Value:
-                    cw.Line($"return messenger.InvokeAsync<{CSharpType(m.Result!)}>(ServiceId, \"{m.Id}\", {writer}, static (ref global::System.Text.Json.Utf8JsonReader __r0) => {ReadExpr(m.Result!, "__r0")}, {ct});");
+                    cw.Line($"return messenger.InvokeAsync<{CSharpType(m.Result!)}>(ServiceId, \"{m.Id}\", {writer}, static (ref global::System.Text.Json.Utf8JsonReader __r0) => {ReadValueExpression(m.Result!, "__r0")}, {ct});");
                     break;
                 case MethodKind.Stream:
-                    cw.Line($"return messenger.StreamAsync<{CSharpType(m.Result!)}>(ServiceId, \"{m.Id}\", {writer}, static (ref global::System.Text.Json.Utf8JsonReader __r0) => {ReadExpr(m.Result!, "__r0")}, {ct});");
+                    cw.Line($"return messenger.StreamAsync<{CSharpType(m.Result!)}>(ServiceId, \"{m.Id}\", {writer}, static (ref global::System.Text.Json.Utf8JsonReader __r0) => {ReadValueExpression(m.Result!, "__r0")}, {ct});");
                     break;
             }
             cw.Close();
@@ -317,13 +314,13 @@ public sealed class CSharpGenerator(ModuleModel module, TargetPlatform platform)
         cw.Line();
     }
 
-    private void EmitStub(CodeWriter cw, ServiceModel s)
+    private void EmitUnsupportedPlatformStub(CodeWriter cw, ServiceModel s)
     {
         cw.Line("/// <summary>Registered on targets without a native implementation (D8). A fallback registered earlier wins.</summary>");
         cw.Line("[global::System.CodeDom.Compiler.GeneratedCode(\"Bindery\", \"1\")]");
         cw.Open($"internal sealed class {s.BaseName}Stub : global::{s.InterfaceFullName}");
         foreach (var m in s.Methods)
-            cw.Line($"public {ReturnType(m)} {m.CSharpName}({ParamList(m, CSharpType)}) => throw new global::System.PlatformNotSupportedException(\"{s.InterfaceName}.{m.CSharpName} has no native implementation on this platform.\");");
+            cw.Line($"public {ReturnType(m)} {m.CSharpName}({FormatParameterList(m, CSharpType)}) => throw new global::System.PlatformNotSupportedException(\"{s.InterfaceName}.{m.CSharpName} has no native implementation on this platform.\");");
         cw.Close();
         cw.Line();
     }
@@ -356,7 +353,7 @@ public sealed class CSharpGenerator(ModuleModel module, TargetPlatform platform)
                 cw.Line("return Ok(id, __w =>");
                 cw.Line("{");
                 cw.Indent();
-                EmitWrite(cw, m.Result!, "result", "__w");
+                EmitWriteValue(cw, m.Result!, "result", "__w");
                 cw.Outdent();
                 cw.Line("});");
             }
@@ -374,15 +371,13 @@ public sealed class CSharpGenerator(ModuleModel module, TargetPlatform platform)
             cw.Open($"private static void Read_{m.Id}(global::System.ReadOnlyMemory<byte> payload, {string.Join(", ", outs)})");
             cw.Line("var r = OpenPayload(payload);");
             var fields = m.Parameters.Select(p => (p.Name, "l_" + p.Name, p.Type)).ToList();
-            EmitReadObject(cw, $"{s.InterfaceName}.{m.CSharpName}", fields, "r");
+            EmitReadObjectFields(cw, $"{s.InterfaceName}.{m.CSharpName}", fields, "r");
             foreach (var p in m.Parameters) cw.Line($"a_{p.Name} = l_{p.Name};");
             cw.Close();
         }
         cw.Close();
         cw.Line();
     }
-
-    // ------------------------------------------------------------------ registration
 
     private string GenerateRegistration()
     {

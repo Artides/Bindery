@@ -18,6 +18,17 @@ final class GreeterService: GreeterServiceProtocol, BinderyLifecycleObserver, @u
         self.context = context
     }
 
+    private final class PanelLabel: UILabel {}
+
+    @MainActor
+    func createPanel() async throws -> UIView {
+        let label = PanelLabel()
+        label.text = "Created in Swift"
+        label.textAlignment = .center
+        label.backgroundColor = .systemBackground
+        return label
+    }
+
     // MARK: Request/response
 
     func greet(request: GreetingRequest) async throws -> Greeting {
