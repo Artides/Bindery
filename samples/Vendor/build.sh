@@ -2,7 +2,7 @@
 # Builds the two stand-in vendor SDKs used by the Greeter sample:
 #   out/ContosoAnalytics.xcframework  dynamic, with PrivacyInfo.xcprivacy
 #   out/ContosoCrypto.xcframework     static, no privacy manifest
-# They are then imported with: bindery add ios --xcframework out/<name>.xcframework
+# Declare their paths as XCFramework elements in Bindery.xml.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 OUT="$HERE/out"

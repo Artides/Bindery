@@ -1,11 +1,4 @@
 <Project>
-  <!--
-    Bindery build integration (§6.2):
-      1. analyze contracts and generate code (one Engine process, skipped when inputs are unchanged)
-      2. check the host (BND3001 / BND3002)
-      3. inject XcodeProject / AndroidGradleProject / native items
-      4. native build by the .NET workloads, then C# compilation with the generated files
-  -->
   <PropertyGroup>
     <_BinderyTargetPlatform>$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)'))</_BinderyTargetPlatform>
     <BinderyPlatform Condition="'$(BinderyPlatform)' == '' And '$(_BinderyTargetPlatform)' == 'ios'">ios</BinderyPlatform>
@@ -15,30 +8,38 @@
     <BinderyEngineAssembly Condition="'$(BinderyEngineAssembly)' == ''">$(MSBuildThisFileDirectory)../tools/Bindery.Engine.dll</BinderyEngineAssembly>
     <BinderyAppleDir>$(MSBuildProjectDirectory)/native/apple/</BinderyAppleDir>
     <BinderyAndroidDir>$(MSBuildProjectDirectory)/native/android/</BinderyAndroidDir>
-    <BinderyConfigFile>$(MSBuildProjectDirectory)/bindery.json</BinderyConfigFile>
+    <BinderyConfigFile>$(MSBuildProjectDirectory)/Bindery.xml</BinderyConfigFile>
     <!-- Overridable only to exercise BND3001/BND3002 from a Mac. -->
     <BinderyHostIsMac Condition="'$(BinderyHostIsMac)' == ''">$([MSBuild]::IsOSPlatform('osx'))</BinderyHostIsMac>
   </PropertyGroup>
 
-  <Target Name="BinderyCheckHost" BeforeTargets="BinderyGenerate"
+  <Target Name="BinderyCheckHost" BeforeTargets="BinderyGenerate;MaciOSPrepareForBuild"
           Condition="'$(BinderyEnabled)' == 'true' And '$(BinderyPlatform)' == 'ios' And '$(BinderyHostIsMac)' != 'true'">
     <Error Code="BND3001" Text="The iOS target of a Bindery package can only be built on macOS with Xcode. Build on a Mac, or remove the iOS target framework for a local build." />
   </Target>
 
-  <!-- Runs in the outer (multi-target) build before the per-framework builds, so it precedes BND3001. -->
-  <Target Name="BinderyCheckPack" BeforeTargets="DispatchToInnerBuilds;GenerateNuspec;_GetTargetFrameworksOutput" Condition="'$(BinderyEnabled)' == 'true'">
-    <Error Code="BND3002" Condition="$(TargetFrameworks.Contains('-ios')) And '$(BinderyHostIsMac)' != 'true' And '$(_IsPacking)' == 'true'"
-           Text="dotnet pack needs every declared platform: the iOS target can only be built on macOS. Bindery does not produce partial packages." />
+  <Target Name="BinderyCheckXcode" BeforeTargets="MaciOSPrepareForBuild;BinderyGenerate"
+          Condition="'$(BinderyEnabled)' == 'true' And '$(BinderyPlatform)' == 'ios' And '$(BinderyHostIsMac)' == 'true' And '$(DesignTimeBuild)' != 'true'">
+    <Exec Command="xcodebuild -version" IgnoreExitCode="true" StandardOutputImportance="low">
+      <Output TaskParameter="ExitCode" PropertyName="_BinderyXcodeExitCode" />
+    </Exec>
+    <Error Code="BND5002" Condition="'$(_BinderyXcodeExitCode)' != '0'"
+           Text="Xcode is required for the iOS target. Install and select Xcode with xcode-select or DEVELOPER_DIR." />
+  </Target>
+
+  <Target Name="BinderyValidateIosPack" BeforeTargets="_GetBuildOutputFilesWithTfm"
+          Condition="'$(BinderyEnabled)' == 'true' And '$(BinderyPlatform)' == 'ios'">
+    <Exec Command="$(BinderyEngineCommand) validate-ios-pack &quot;--project-dir=$(MSBuildProjectDirectory)&quot;" />
   </Target>
 
   <!--
     ResolveAssemblyReferences, not ResolveReferences: on Android the latter also runs _ResolveLibraryProjectImports,
     which would read the AAR list before the Gradle build adds the module AAR (silently missing from the app).
   -->
-  <Target Name="_BinderyResolveRuntime" DependsOnTargets="ResolveAssemblyReferences">
+  <Target Name="_BinderyResolveRuntime" DependsOnTargets="GenerateGlobalUsings;ResolveAssemblyReferences">
     <PropertyGroup>
       <!-- IntermediateOutputPath is defined after this file is imported: compute paths inside targets. -->
-      <BinderyIntermediateDir>$(MSBuildProjectDirectory)/$(IntermediateOutputPath)bindery/</BinderyIntermediateDir>
+      <BinderyIntermediateDir>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'bindery'))</BinderyIntermediateDir>
     </PropertyGroup>
     <ItemGroup>
       <_BinderyRuntimeReference Include="@(ReferencePath)" Condition="'%(Filename)' == 'Bindery'" />
@@ -54,20 +55,8 @@
     <PropertyGroup>
       <BinderyAndroidCore Condition="'@(_BinderyAndroidCore)' != ''">%(_BinderyAndroidCore.FullPath)</BinderyAndroidCore>
     </PropertyGroup>
-    <ItemGroup>
-      <_BinderyInputs Include="@(Compile);@(_BinderyRuntimeReference);$(MSBuildProjectFullPath);$(BinderyEngineAssembly)" />
-      <_BinderyInputs Include="$(BinderyConfigFile)" Condition="Exists('$(BinderyConfigFile)')" />
-      <_BinderyInputs Include="$(BinderyRuntimeResources)" Condition="'$(BinderyRuntimeResources)' != '' And Exists('$(BinderyRuntimeResources)')" />
-      <_BinderyInputs Include="$(BinderyAndroidCore)" Condition="'$(BinderyAndroidCore)' != ''" />
-    </ItemGroup>
-    <!-- Generated/ is not in git: after a fresh clone or a manual delete, regenerate even if obj/ looks up to date. -->
-    <Delete Files="$(BinderyIntermediateDir)generate.stamp"
-            Condition="'$(BinderyDryRun)' != 'true' And '$(BinderyPlatform)' == 'ios' And !Exists('$(BinderyAppleDir)Generated/BinderyRegistration.swift')" />
-    <Delete Files="$(BinderyIntermediateDir)generate.stamp"
-            Condition="'$(BinderyDryRun)' != 'true' And '$(BinderyPlatform)' == 'android' And (!Exists('$(BinderyAndroidDir)bridge/src/main/kotlin/generated/BinderyRegistration.kt') Or !Exists('$(BinderyAndroidDir).bindery/bindery-core.jar'))" />
   </Target>
 
-  <!-- Engine arguments, one per line, shared by the build and the CLI targets. -->
   <Target Name="_BinderyPrepareArguments" DependsOnTargets="_BinderyResolveRuntime">
     <PropertyGroup>
       <BinderyResponseFile Condition="'$(BinderyResponseFile)' == ''">$(BinderyIntermediateDir)generate.rsp</BinderyResponseFile>
@@ -88,43 +77,88 @@
     </ItemGroup>
   </Target>
 
-  <Target Name="BinderyGenerate" Condition="'$(BinderyEnabled)' == 'true'"
+  <!-- The engine writes only changed content. Running it also repairs any missing generated file. -->
+  <Target Name="BinderyGenerate" Condition="'$(BinderyEnabled)' == 'true' And '$(DesignTimeBuild)' != 'true'"
           BeforeTargets="MaciOSPrepareForBuild;_GetBuildAndroidGradleProjectsInputs;BeforeBuild;CoreCompile"
-          DependsOnTargets="_BinderyPrepareArguments"
-          Inputs="@(_BinderyInputs)" Outputs="$(BinderyIntermediateDir)generate.stamp">
+          DependsOnTargets="BinderyCheckHost;_BinderyPrepareArguments">
     <MakeDir Directories="$(BinderyIntermediateDir)" />
     <WriteLinesToFile File="$(BinderyResponseFile)" Lines="@(_BinderyArgs)" Overwrite="true" WriteOnlyWhenDifferent="true" />
-    <Exec Command="$(BinderyEngineCommand) generate @&quot;$(BinderyResponseFile)&quot;" StandardOutputImportance="normal" />
-    <Touch Files="$(BinderyIntermediateDir)generate.stamp" AlwaysCreate="true" />
+    <Exec Command="$(BinderyEngineCommand) generate @&quot;$(BinderyResponseFile)&quot;" StandardOutputImportance="low" />
     <ItemGroup>
-      <FileWrites Include="$(BinderyIntermediateDir)**" />
+      <FileWrites Include="$(BinderyIntermediateDir)*" />
     </ItemGroup>
   </Target>
 
-  <!-- CLI: `bindery generate` and `bindery sync` run these with BinderyResponseFile outside the project. -->
-  <Target Name="BinderyCliGenerate" DependsOnTargets="BinderyCheckHost;_BinderyPrepareArguments">
-    <WriteLinesToFile File="$(BinderyResponseFile)" Lines="@(_BinderyArgs)" Overwrite="true" />
-    <Exec Command="$(BinderyEngineCommand) generate @&quot;$(BinderyResponseFile)&quot; $(BinderyCliArgs)" StandardOutputImportance="high" />
-  </Target>
-
-  <Target Name="BinderyCliSync" DependsOnTargets="_BinderyPrepareArguments">
-    <WriteLinesToFile File="$(BinderyResponseFile)" Lines="@(_BinderyArgs)" Overwrite="true" />
-    <Exec Command="$(BinderyEngineCommand) sync @&quot;$(BinderyResponseFile)&quot; $(BinderyCliArgs)" StandardOutputImportance="high" />
-  </Target>
-
-  <!--
-    Runs on every build, also when generation was skipped as up to date. It must run before the
-    workload evaluates the Condition of _BuildXcodeProjects (item count), hence MaciOSPrepareForBuild.
-  -->
-  <Target Name="BinderyIncludeGenerated" Condition="'$(BinderyEnabled)' == 'true'"
-          AfterTargets="BinderyGenerate" BeforeTargets="MaciOSPrepareForBuild;_GetBuildAndroidGradleProjectsInputs;BeforeBuild;CoreCompile">
+  <Target Name="BinderyIncludeGenerated" Condition="'$(BinderyEnabled)' == 'true' And '$(DesignTimeBuild)' != 'true'"
+          AfterTargets="BinderyGenerate">
+    <ReadLinesFromFile File="$(BinderyIntermediateDir)xcode-project.txt" Condition="'$(BinderyPlatform)' == 'ios'">
+      <Output TaskParameter="Lines" ItemName="_BinderyXcodeProject" />
+    </ReadLinesFromFile>
     <ItemGroup>
       <Compile Include="$(BinderyIntermediateDir)*.g.cs" />
-      <!-- Globs match files only: find the project through its project.pbxproj. -->
-      <_BinderyPbxproj Include="$(BinderyAppleDir)*.xcodeproj/project.pbxproj" Condition="'$(BinderyPlatform)' == 'ios'" />
-      <_BinderyXcodeProject Include="@(_BinderyPbxproj->'%(RootDir)%(Directory)'->TrimEnd('/'))" />
       <XcodeProject Include="@(_BinderyXcodeProject)" SchemeName="%(_BinderyXcodeProject.Filename)"
                     Configuration="$(Configuration)" Kind="Framework" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="BinderyIncludeDesignTimeGenerated" BeforeTargets="CompileDesignTime;CoreCompile"
+          Condition="'$(BinderyEnabled)' == 'true' And '$(DesignTimeBuild)' == 'true'">
+    <ItemGroup>
+      <Compile Include="$(IntermediateOutputPath)bindery/*.g.cs" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="_BinderyPrepareAndroidDependencyInputs" DependsOnTargets="BinderyGenerate;ResolvePackageAssets;_ResolveSdks">
+    <ItemGroup>
+      <_BinderyDependencyArgs Include="--project-dir=$(MSBuildProjectDirectory);--csharp-out=$(BinderyIntermediateDir);--framework=$(TargetFramework);--assets=$(ProjectAssetsFile);--android-sdk=$(_AndroidSdkDirectory);--java-sdk=$(_JavaSdkDirectory)" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(BinderyIntermediateDir)android-dependencies.rsp" Lines="@(_BinderyDependencyArgs)"
+                      Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ReadLinesFromFile File="$(BinderyIntermediateDir)android-pack.txt" Condition="Exists('$(BinderyIntermediateDir)android-pack.txt')">
+      <Output TaskParameter="Lines" ItemName="_BinderyPreviousAndroidLibraries" />
+    </ReadLinesFromFile>
+    <ReadLinesFromFile File="$(BinderyIntermediateDir)android-external.txt" Condition="Exists('$(BinderyIntermediateDir)android-external.txt')">
+      <Output TaskParameter="Lines" ItemName="_BinderyPreviousAndroidLibraries" />
+    </ReadLinesFromFile>
+    <Delete Files="$(BinderyIntermediateDir)android-dependencies.stamp"
+            Condition="!Exists('$(BinderyIntermediateDir)android-pack.txt') Or !Exists('$(BinderyIntermediateDir)android-external.txt')" />
+    <Delete Files="$(BinderyIntermediateDir)android-dependencies.stamp" Condition="!Exists('%(_BinderyPreviousAndroidLibraries.Identity)') And '@(_BinderyPreviousAndroidLibraries)' != ''" />
+  </Target>
+
+  <Target Name="_BinderyResolveAndroidDependencies" DependsOnTargets="_BinderyPrepareAndroidDependencyInputs"
+          Inputs="$(BinderyConfigFile);$(ProjectAssetsFile);$(BinderyEngineAssembly);$(BinderyIntermediateDir)android-dependencies.rsp"
+          Outputs="$(BinderyIntermediateDir)android-dependencies.stamp">
+    <Exec Command="$(BinderyEngineCommand) android-dependencies @&quot;$(BinderyIntermediateDir)android-dependencies.rsp&quot;" />
+    <Touch Files="$(BinderyIntermediateDir)android-dependencies.stamp" AlwaysCreate="true" />
+  </Target>
+
+  <!-- Run after restore and before the workload gathers AndroidLibrary items. -->
+  <Target Name="BinderyIncludeAndroidDependencies" BeforeTargets="_GetBuildAndroidGradleProjectsInputs;_MavenRestore;_CategorizeAndroidLibraries"
+          DependsOnTargets="_BinderyResolveAndroidDependencies"
+          Condition="'$(BinderyEnabled)' == 'true' And '$(BinderyPlatform)' == 'android' And '$(DesignTimeBuild)' != 'true'">
+    <ReadLinesFromFile File="$(BinderyIntermediateDir)android-pack.txt">
+      <Output TaskParameter="Lines" ItemName="_BinderyPackAndroidLibraries" />
+    </ReadLinesFromFile>
+    <ReadLinesFromFile File="$(BinderyIntermediateDir)android-external.txt">
+      <Output TaskParameter="Lines" ItemName="_BinderyExternalAndroidLibraries" />
+    </ReadLinesFromFile>
+    <ItemGroup>
+      <!-- Old projects can keep their restored NuGet references until migrated. -->
+      <AndroidMavenLibrary Remove="@(AndroidMavenLibrary)" Condition="'%(AndroidMavenLibrary.DefiningProjectName)' == 'Bindery.Dependencies'" />
+      <AndroidLibrary Remove="@(AndroidLibrary)" Condition="'%(AndroidLibrary.DefiningProjectName)' == 'Bindery.Dependencies'" />
+      <AndroidLibrary Include="@(_BinderyPackAndroidLibraries)" Bind="false" Pack="true" Visible="false" />
+      <AndroidLibrary Include="@(_BinderyExternalAndroidLibraries)" Condition="'%(_BinderyExternalAndroidLibraries.Extension)' == '.aar' Or '$(AndroidApplication)' == 'true'"
+                      Bind="false" Pack="false" Visible="false" />
+      <!-- The workload puts every AndroidLibrary JAR into the output AAR, regardless of Pack metadata. -->
+      <ReferenceJar Include="@(_BinderyExternalAndroidLibraries)" Condition="'%(_BinderyExternalAndroidLibraries.Extension)' == '.jar' And '$(AndroidApplication)' != 'true'" />
+      <FileWrites Include="$(BinderyIntermediateDir)android-*.txt;$(BinderyIntermediateDir)android-dependencies.*" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="_BinderyIncludeGradleDependencyInputs" AfterTargets="_GetBuildAndroidGradleProjectsInputs"
+          Condition="'$(BinderyEnabled)' == 'true' And '$(BinderyPlatform)' == 'android' And '$(DesignTimeBuild)' != 'true'">
+    <ItemGroup>
+      <_GradleInputs Include="@(_BinderyPackAndroidLibraries);@(_BinderyExternalAndroidLibraries)" />
     </ItemGroup>
   </Target>
 
@@ -133,7 +167,7 @@
     .resources sidecar as NativeReference items. Added after _BuildXcodeProjects, whose batching expects
     every NativeReference to carry the metadata of its own items.
   -->
-  <Target Name="BinderyIncludeVendorFrameworks" Condition="'$(BinderyEnabled)' == 'true' And '$(BinderyPlatform)' == 'ios'"
+  <Target Name="BinderyIncludeVendorFrameworks" Condition="'$(BinderyEnabled)' == 'true' And '$(BinderyPlatform)' == 'ios' And '$(DesignTimeBuild)' != 'true'"
           AfterTargets="_BuildXcodeProjects" BeforeTargets="BinderyCreateNativeResourcePackage">
     <ReadLinesFromFile File="$(BinderyIntermediateDir)native-references.txt" Condition="Exists('$(BinderyIntermediateDir)native-references.txt')">
       <Output TaskParameter="Lines" ItemName="_BinderyVendorFramework" />

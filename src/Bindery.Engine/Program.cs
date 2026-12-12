@@ -70,32 +70,5 @@ public static class Program
         }
     }
 
-    public const string Usage = """
-        bindery — contract-first native interop for .NET
-
-        Usage: bindery <command> [options]
-
-        Commands:
-          init       Create bindery.json and the native project skeleton
-                       [--prefix <service id prefix>] [--name <module>] [--force]
-          generate   Generate C#, Swift and Kotlin code from the contracts
-          sync       Compare the contracts with git and list what changed
-                       [--base <revision>] [--fail-on-breaking]
-          add        Add a native dependency:
-                       add ios --xcframework <path> [--no-redistribute]
-                       add ios --spm <url> --version <v> --product <name>
-                       add android --maven <group:artifact:version> [--repository <name>]
-                       add android --aar <path> | --jar <path> [--no-redistribute]
-          doctor     Check SDKs, workloads, Xcode and JDK
-          version    Print the version
-
-        Common options:
-          --project <path>       Integration project (.csproj or directory)
-          --framework <tfm>      Target framework to analyze
-          --configuration <c>    Debug or Release
-          --platform <p>         ios | android
-          --output <dir>         Output directory
-          --dry-run              Show what would change without writing files
-          --verbose              Detailed output
-        """;
+    public const string Usage = "Bindery build engine. Add the Bindery NuGet package to a .NET library and build the project.";
 }

@@ -1,0 +1,5 @@
+<Bindery>
+  <Module />
+  <IOS MinimumVersion="15.0" Linkage="dynamic" />
+  <Android MinSdk="28" />
+</Bindery>

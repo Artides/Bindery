@@ -1,42 +1,54 @@
 using Bindery.Engine.Analysis;
+using Bindery.Engine.Native;
 
 namespace Bindery.Engine.Cli;
 
-/// <summary>User-facing commands (§M3). <c>generate</c> and <c>sync</c> also have an internal form, run by MSBuild.</summary>
-public static class Commands
+/// <summary>Entry points used by the package's MSBuild targets.</summary>
+internal static class Commands
 {
-    public static int Run(string command, IReadOnlyList<string> args) => command switch
+    internal static int Run(string command, IReadOnlyList<string> args)
     {
-        "init" => InitCommand.Run(CliOptions.Parse(args, "--prefix", "--name")),
-        "add" => AddCommand.Run(CliOptions.Parse(args, "--xcframework", "--spm", "--version", "--product", "--maven", "--aar", "--jar", "--repository")),
-        "doctor" => DoctorCommand.Run(CliOptions.Parse(args), new SystemProbe()),
-        "sync" => IsInternal(args) ? SyncCommand.RunInternal(args) : SyncCommand.Run(args),
-        "generate" => RunGenerate(args),
-        _ => Fail($"unknown command '{command}'. Run 'bindery --help'."),
-    };
-
-    /// <summary>MSBuild passes the project through a response file with <c>--project-dir</c>.</summary>
-    public static bool IsInternal(IReadOnlyList<string> args) =>
-        args.Any(a => a == "--project-dir" || a.StartsWith("--project-dir=", StringComparison.Ordinal));
-
-    private static int RunGenerate(IReadOnlyList<string> args)
-    {
-        if (IsInternal(args))
+        var options = GenerateOptions.Parse(args);
+        switch (command)
         {
-            var options = GenerateOptions.Parse(args);
-            return Program.Report(GenerateCommand.GenerateBindings(options), options.Verbose, options.DryRun);
+            case "generate":
+                return Program.Report(GenerateCommand.GenerateBindings(options), options.Verbose, options.DryRun);
+            case "validate-ios-pack":
+                return ValidateIosPack(options.ProjectDir);
+            case "android-dependencies":
+                try
+                {
+                    AndroidDependencies.Prepare(options);
+                    return 0;
+                }
+                catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or System.Text.Json.JsonException)
+                {
+                    Console.WriteLine(new Diagnostic(Codes.DependencyResolution, Severity.Error, ex.Message,
+                        Path.Combine(options.ProjectDir, Config.BinderyConfig.FileName)));
+                    return 1;
+                }
+            default:
+                throw new ArgumentException($"Unknown build engine command '{command}'.");
         }
-        var o = CliOptions.Parse(args);
-        var engineArgs = new List<string>();
-        if (o.DryRun) engineArgs.Add("--dry-run");
-        if (o.Verbose) engineArgs.Add("--verbose");
-        if (o.Output is not null) engineArgs.AddRange(["--csharp-out", Path.GetFullPath(o.Output)]);
-        return ProjectTargets.Run(o, "BinderyCliGenerate", engineArgs);
     }
 
-    internal static int Fail(string message, string code = Codes.Usage)
+    private static int ValidateIosPack(string projectDir)
     {
-        Console.Error.WriteLine(new Diagnostic(code, Severity.Error, message));
-        return 2;
+        try
+        {
+            foreach (var framework in Config.BinderyConfig.Load(projectDir).Ios.Frameworks.Where(f => !f.Redistribute))
+            {
+                var info = XcframeworkInfo.Read(Path.GetFullPath(framework.Path, projectDir));
+                if (info.Linkage == AppleLinkage.Static)
+                    throw new InvalidDataException($"{info.Name}.xcframework is statically linked into the bridge and cannot be excluded from a NuGet package.");
+            }
+            return 0;
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            Console.WriteLine(new Diagnostic(Codes.RedistributedBinary, Severity.Error, ex.Message,
+                Path.Combine(projectDir, Config.BinderyConfig.FileName)));
+            return 1;
+        }
     }
 }

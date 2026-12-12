@@ -26,6 +26,11 @@ public sealed class GenerateOptions
     public bool DryRun { get; set; }
     public bool Verbose { get; set; }
 
+    public string? AssetsFile { get; set; }
+    public string? Framework { get; set; }
+    public string? AndroidSdk { get; set; }
+    public string? JavaSdk { get; set; }
+
     public string AppleDir => Path.Combine(ProjectDir, "native", "apple");
     public string AndroidDir => Path.Combine(ProjectDir, "native", "android");
 
@@ -54,6 +59,10 @@ public sealed class GenerateOptions
                 case "--nullable": options.Nullable = !string.Equals(ReadOptionValue(argument), "disable", StringComparison.OrdinalIgnoreCase); break;
                 case "--runtime-resources": options.RuntimeResources = ReadOptionValue(argument) is { Length: > 0 } resourcesPath ? Path.GetFullPath(resourcesPath) : null; break;
                 case "--android-core": options.AndroidCore = ReadOptionValue(argument) is { Length: > 0 } androidCorePath ? Path.GetFullPath(androidCorePath) : null; break;
+                case "--assets": options.AssetsFile = ReadOptionValue(argument); break;
+                case "--framework": options.Framework = ReadOptionValue(argument); break;
+                case "--android-sdk": options.AndroidSdk = ReadOptionValue(argument); break;
+                case "--java-sdk": options.JavaSdk = ReadOptionValue(argument); break;
                 case "--dry-run": options.DryRun = true; break;
                 case "--verbose": options.Verbose = true; break;
                 default: throw new ArgumentException($"unknown option '{argument}'");
@@ -72,8 +81,13 @@ public static class GenerateCommand
         var diagnostics = new DiagnosticBag();
         var output = new OutputWriter { DryRun = options.DryRun };
         BinderyConfig config;
-        try { config = BinderyConfig.Load(options.ProjectDir); }
-        catch (InvalidDataException ex)
+        try
+        {
+            config = BinderyConfig.Load(options.ProjectDir);
+            config.Initialize(options.ProjectDir, output);
+            output.CreateIfMissing(Path.Combine(options.ProjectDir, "native", ".gitignore"), NativeGitignore);
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
         {
             diagnostics.Add(new Diagnostic(Codes.InvalidConfiguration, Severity.Error, ex.Message, Path.Combine(options.ProjectDir, BinderyConfig.FileName)));
             return new GenerateResult(null, diagnostics, output);
@@ -102,6 +116,20 @@ public static class GenerateCommand
         return new GenerateResult(module, diagnostics, output);
     }
 
+    private const string NativeGitignore = """
+        # Bindery: rewritten at every build, or extracted from packages
+        apple/Generated/
+        apple/.bindery/
+        android/**/generated/
+        android/.bindery/
+        # Native build outputs and per-user IDE state
+        **/build/
+        **/.gradle/
+        **/xcuserdata/
+        *.xcuserstate
+
+        """;
+
     /// <summary>Dynamic vendor XCFrameworks, one absolute path per line; read by Bindery.Integration.targets.</summary>
     public const string NativeReferencesFile = "native-references.txt";
 
@@ -110,6 +138,8 @@ public static class GenerateCommand
 
     private static void GenerateApple(GenerateOptions options, BinderyConfig config, ModuleModel module, DiagnosticBag diagnostics, OutputWriter output)
     {
+        if (config.Ios.Linkage != "dynamic")
+            throw new InvalidDataException("Bindery's generated iOS bridge requires IOS Linkage='dynamic'. Static vendor XCFrameworks can be linked into it.");
         string appleDirectory = options.AppleDir;
         string generatedDirectory = Path.Combine(appleDirectory, "Generated");
 
@@ -131,7 +161,7 @@ public static class GenerateCommand
         var dynamicFrameworks = new List<string>();
         foreach (var framework in config.Ios.Frameworks)
         {
-            string frameworkPath = Path.GetFullPath(Path.Combine(appleDirectory, framework.Path));
+            string frameworkPath = Path.GetFullPath(framework.Path, options.ProjectDir);
             XcframeworkInfo info;
             try { info = XcframeworkInfo.Read(frameworkPath); }
             catch (InvalidDataException ex)
@@ -143,17 +173,22 @@ public static class GenerateCommand
                 diagnostics.Add(new Diagnostic(Codes.MissingSimulatorSlice, Severity.Warning, $"{info.Name}.xcframework has no iOS simulator slice: the package will not run on the simulator."));
             if (!info.HasIosDevice)
                 diagnostics.Add(new Diagnostic(Codes.MissingSimulatorSlice, Severity.Warning, $"{info.Name}.xcframework has no iOS device slice: the package will not run on a device."));
-            if (info.Linkage == AppleLinkage.Dynamic) dynamicFrameworks.Add(info.Path);
+            if (!info.HasPrivacyManifest)
+                diagnostics.Add(new Diagnostic(Codes.MissingPrivacyManifest, Severity.Warning,
+                    $"{info.Name}.xcframework has no PrivacyInfo.xcprivacy. Check the SDK's privacy requirements."));
+            if (info.Linkage == AppleLinkage.Dynamic && framework.Redistribute) dynamicFrameworks.Add(info.Path);
         }
         if (options.CSharpOut is not null)
             output.Write(Path.Combine(options.CSharpOut, NativeReferencesFile), string.Concat(dynamicFrameworks.Order(StringComparer.Ordinal).Select(p => p + "\n")));
 
         var project = new XcodeProjectGenerator(module, new AppleProjectOptions(
             config.Ios.MinimumVersion,
-            config.Ios.Frameworks.Select(f => f.Path).ToList(),
+            config.Ios.Frameworks.Select(f => Path.GetRelativePath(appleDirectory, Path.GetFullPath(f.Path, options.ProjectDir)).Replace('\\', '/')).ToList(),
             config.Ios.SwiftPackages.Select(p => (p.Url, p.Version, (IReadOnlyList<string>)p.Products)).ToList(),
             HasPrivacyManifest: true));
         foreach (var (name, content) in project.Generate()) output.Write(Path.Combine(appleDirectory, name), content);
+        if (options.CSharpOut is not null)
+            output.Write(Path.Combine(options.CSharpOut, "xcode-project.txt"), Path.Combine(appleDirectory, module.ModuleName + ".xcodeproj"));
 
         // The core travels with Bindery.dll: expand it where the Xcode project expects it.
         if (options.RuntimeResources is null)
@@ -187,11 +222,17 @@ public static class GenerateCommand
 
         // Handlers compile against the SDKs; the app gets them from NuGet or from this package (§6.4).
         var compileOnly = config.Android.Dependencies.Select(d => d.Coordinate)
-            .Concat(config.Android.Libraries.Select(l => $"files(\"../{l.Path}\")")).ToList();
+            .Concat(config.Android.Libraries.Select(l =>
+            {
+                string relative = Path.GetRelativePath(bridgeDirectory, Path.GetFullPath(l.Path, options.ProjectDir)).Replace('\\', '/');
+                return $"files({GradleProjectGenerator.Quote(relative)})";
+            })).ToList();
         var project = new GradleProjectGenerator(module, new AndroidProjectOptions(config.Android.MinSdk, compileOnly,
-            config.Android.Repositories.Select(r => (r.Name, r.Url, r.Authenticated)).ToList()));
+            config.Android.Repositories.Select(r => (r.Name, r.Url, r.Authenticated)).ToList(),
+            config.Android.Dependencies.Where(d => d.Repository is not null).Select(d => (d.Group, d.Artifact, d.Repository!)).ToList()));
         foreach (var (name, content) in project.Generate()) output.Write(Path.Combine(androidDirectory, name), content);
         output.WriteBytes(Path.Combine(androidDirectory, "gradle", "wrapper", "gradle-wrapper.jar"), ReadEmbeddedResource("gradle/gradle-wrapper.jar"));
+        output.WriteBytes(Path.Combine(androidDirectory, "gradlew.bat"), ReadEmbeddedResource("gradle/gradlew.bat"));
         string gradlew = Path.Combine(androidDirectory, "gradlew");
         output.WriteBytes(gradlew, ReadEmbeddedResource("gradle/gradlew"));
         if (!options.DryRun && !OperatingSystem.IsWindows())
