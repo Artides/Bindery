@@ -1,5 +1,7 @@
 # Bindery — Esito di M1 (fetta verticale iOS)
 
+> Resoconto storico delle verifiche. Per il flusso corrente, vedi il [README](../README.md).
+
 3 dicembre 2026. Ambiente come in [m0-esito.md](m0-esito.md).
 
 ## Criteri (§7, M1)

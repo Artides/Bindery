@@ -52,15 +52,9 @@ public static class Codes
     public const string RedistributedBinary = "BND4006";
     public const string DependencyResolution = "BND4007";
 
-    // BND5xxx — CLI and doctor
+    // BND5xxx — build engine invocation and toolchain
     public const string Usage = "BND5001";
     public const string XcodeMissing = "BND5002";
-    public const string WorkloadMissing = "BND5003";
-    public const string JdkMissing = "BND5004";
-    public const string AndroidSdkMissing = "BND5005";
-    public const string XcodeVersion = "BND5006";
-    public const string BreakingChange = "BND5007";
-    public const string GitUnavailable = "BND5008";
 }
 
 public sealed class DiagnosticBag

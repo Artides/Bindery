@@ -9,7 +9,7 @@
     <BinderyAppleDir>$(MSBuildProjectDirectory)/native/apple/</BinderyAppleDir>
     <BinderyAndroidDir>$(MSBuildProjectDirectory)/native/android/</BinderyAndroidDir>
     <BinderyConfigFile>$(MSBuildProjectDirectory)/Bindery.xml</BinderyConfigFile>
-    <!-- Overridable only to exercise BND3001/BND3002 from a Mac. -->
+    <!-- Overridable only to exercise BND3001 from a Mac. -->
     <BinderyHostIsMac Condition="'$(BinderyHostIsMac)' == ''">$([MSBuild]::IsOSPlatform('osx'))</BinderyHostIsMac>
   </PropertyGroup>
 

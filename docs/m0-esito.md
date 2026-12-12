@@ -1,10 +1,12 @@
 # Bindery — Esito di M0 (spike interop)
 
+> Resoconto storico delle verifiche. Per il flusso corrente, vedi il [README](../README.md).
+
 3 dicembre 2026. Codice usa e getta in `spikes/m0/`.
 
 ## Decisione
 
-**Si prosegue.** D1–D5 sono confermate senza modifiche. La sola correzione riguarda il packaging (assunzione 3 / R2): `Bindery.Sdk` crea da sé il sidecar `.resources` invocando il task del workload.
+**Si prosegue.** D1–D5 sono confermate senza modifiche. La sola correzione riguarda il packaging (assunzione 3 / R2): il target di packaging crea il sidecar `.resources` invocando il task del workload.
 
 ## Ambiente
 

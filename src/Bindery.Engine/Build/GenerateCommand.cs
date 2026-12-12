@@ -6,9 +6,9 @@ using Bindery.Engine.Model;
 using Bindery.Engine.Native;
 using Bindery.Engine.Util;
 
-namespace Bindery.Engine.Cli;
+namespace Bindery.Engine.Build;
 
-/// <summary>Options of a generation run, filled by MSBuild (response file) or by the CLI.</summary>
+/// <summary>Options of a generation run, passed by MSBuild in a response file.</summary>
 public sealed class GenerateOptions
 {
     public string ProjectDir { get; set; } = Directory.GetCurrentDirectory();

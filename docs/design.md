@@ -4,7 +4,7 @@ Dec 3, 2026 · @Claudio
 
 > **Revisione del 9 dicembre 2026.** D6 è rovesciata: i contratti ammettono metodi sincroni, eseguiti sul thread del chiamante (messaggio `call`, §3.1 e §4.3), anche con `[MainThread]`. Nuova D22: `BinderyHost` avvia il bridge prima del contenitore DI (§4.4). Il protocollo resta v1 e l'ABI resta 1: le aggiunte sono compatibili, ma un modulo con metodi sincroni richiede il core 0.2.0.
 >
-> **Revisione del 3 dicembre 2026, dopo M0.** Decisioni del committente: Mono è ritirato e Bindery usa solo CoreCLR (e NativeAOT dove indicato); il `.xcodeproj` generato sta nel repository git; l'unico versionamento dei contratti è quello di git, quindi `bindery.snapshot.json` è eliminato e `sync` confronta i contratti con la revisione git di riferimento. Gli esiti di M0 sono in [m0-esito.md](m0-esito.md) e hanno aggiornato le assunzioni 2–6 e il rischio R2; quelli di M1 in [m1-esito.md](m1-esito.md) (tra l'altro: solo arm64, scene lifecycle obbligatorio con iOS 27); quelli di M2 in [m2-esito.md](m2-esito.md), con una contraddizione aperta tra §4.3 (scarto degli eventi) e il criterio dei 1.000 eventi; quelli di M3 in [m3-esito.md](m3-esito.md) (CLI, dipendenze vendor e SPM, pacchetti consumati da un'app separata).
+> **Revisione 0.3.0.** Il riferimento diretto al NuGet `Bindery` attiva la generazione in MSBuild. La build crea o migra `Bindery.xml` e risolve i componenti Maven dopo il restore NuGet. La compatibilità delle API è responsabilità dell'autore della libreria. Per la procedura di utilizzo corrente, vedi il [README](../README.md).
 
 ## Premessa e fatti verificati
 
@@ -29,7 +29,7 @@ Questo documento è un design, non un'implementazione. I frammenti di codice ser
 
 - **Segnalazione su §4 (Compile Time First).** L'affermazione "su iOS il codice è sempre compilato AOT" non è più esatta in .NET 11: il default è ReadyToRun più interprete. Il requisito viene riformulato così: nessuna reflection e nessun codice dinamico, compatibilità con `TrimMode=full` e con NativeAOT, verificata in CI.
 - **Runtime supportati dall'MVP.** CoreCLR su iOS e Android. NativeAOT su iOS è testato in CI da M1. NativeAOT su Android è best effort finché resta sperimentale. Mono è fuori perimetro perché non esiste su .NET 11.
-- **Requisito Xcode.** Dato il conflitto tra le fonti, `doctor` legge la versione richiesta dal workload installato invece di usare un valore fisso.
+- **Requisito Xcode.** La build iOS controlla che Xcode sia disponibile. Il workload verifica la versione richiesta.
 - **Segnalazione su §6.4 (Code Generation).** Il prompt elenca un Incremental Source Generator per il codice C#. Questo design non lo usa: l'Engine, che serve comunque per scrivere i file Swift e Kotlin, genera anche il C# come file in `obj/` (D14). Un secondo host di analisi dentro il compilatore raddoppierebbe packaging e test senza dare nulla al consumatore, che vede solo l'interfaccia del contratto. Il costo: le diagnostiche BND1xxx compaiono alla build e non durante la digitazione.
 - **Segnalazione su §4 (Extensible Architecture) e §6.1 (Runtime).** I punti di estensione sono previsti ma non costruiti: il trasporto vede solo byte e i codec sono codice generato, quindi un codec nuovo si aggiunge nei generatori (D19). Non esiste un'interfaccia di codec a runtime. BinaryMessenger, MethodChannel, EventChannel e MessageDispatcher sono ruoli interni del Runtime, non API pubbliche.
 
@@ -44,7 +44,7 @@ Ogni assunzione è chiusa da uno spike indicato nel registro dei rischi.
 5. I pacchetti NuGet di Kotlin stdlib e kotlinx.coroutines sono disponibili per `net11.0-android`. **Vera:** stdlib in M0 (`Xamarin.Kotlin.StdLib`), coroutines in M4 (`Xamarin.KotlinX.Coroutines.Android` 1.10.2.3, dipendenza di `Bindery`).
 6. .NET for Android applica con R8 il file `proguard.txt` contenuto negli AAR. **Vera (M0).**
 7. Il debugger Java e il debugger .NET si agganciano insieme allo stesso processo Android su CoreCLR.
-8. `add` può leggere in modo automatico il pacchetto NuGet che .NET for Android suggerisce per un artefatto Maven (errore XA4242 della verifica delle dipendenze Java). **Vera (M4), in altra forma:** `add` non interpreta l'errore ma legge la stessa mappa (`microsoft-packages-*.json`, dalla cache del workload o da aka.ms). La versione NuGet non è quella Maven: si sceglie la stabile più alta con la stessa major ([m4-esito.md](m4-esito.md)).
+8. L’Engine identifica i binding NuGet corrispondenti agli artefatti Maven tramite la mappa di .NET for Android. Riutilizza quelli già ripristinati per il target Android dell’integrazione.
 
 ## 1. Sintesi delle decisioni
 
@@ -65,14 +65,14 @@ Le righe marcate **\[DV\]** chiudono un punto "Da valutare" del prompt; le alter
 | D11 | Versioni minime: iOS 15.0, il minimo di .NET 11, e Android API 28. | Android API 24, il minimo di .NET 11. | Scelta del committente. Da API 26 i tipi data usano direttamente `java.time` (§5). |
 | D12 | Service ID e Method ID sono nomi stabili: `<prefisso pacchetto>/<servizio>` e nome del metodo. | Identificatori numerici o hash. | Leggibili nel tracing JSON, stabili al riordino, collisioni evitate dal prefisso (§5). |
 | D13 | Il codice di serializzazione è emesso direttamente dai generatori, nei tre linguaggi. | System.Text.Json con il suo source generator sul lato C#. | Formato identico e controllato nei tre linguaggi (decimal, date, enum); nessuna dipendenza aggiunta. |
-| D14 | Un solo Engine analizza i contratti con Roslyn e genera C#, Swift e Kotlin. Build e CLI lo lanciano come processo separato. | Incremental Source Generator per il C#, più l'Engine per il nativo. | L'Engine serve comunque per scrivere i file nativi: un secondo host di analisi nel compilatore raddoppia packaging e test e può divergere dal primo (§4.1). |
+| D14 | Un solo Engine analizza i contratti con Roslyn e genera C#, Swift e Kotlin. MSBuild lo avvia come processo separato. | Incremental Source Generator per il C#, più l'Engine per il nativo. | L'Engine serve comunque per scrivere i file nativi: un secondo host di analisi nel compilatore raddoppia packaging e test e può divergere dal primo (§4.1). |
 | D15 | Progetto Apple generato come `.xcodeproj` con cartelle sincronizzate, compilato con l'item `XcodeProject`. | Solo Swift Package Manager. | `XcodeProject` richiede un `.xcodeproj`; produrre un framework dinamico da un package puro è fragile (§6). |
 | D16 | Kotlin: codec generato su `org.json`, stdlib e coroutines dai pacchetti NuGet esistenti. | kotlinx.serialization; jar di Kotlin dentro l'AAR. | Zero dipendenze nuove e nessuna classe duplicata con i pacchetti AndroidX dell'app (§6). |
 | D17 | Il codice in `Generated/` è rigenerato a ogni build ed escluso da git. Il `.xcodeproj` generato, invece, sta in git. Nessun file di snapshot: l'unico versionamento è git. | `Generated/` sotto controllo di versione; snapshot dei contratti. | Il contratto C# resta l'unica fonte; nessun diff rumoroso. Il `.xcodeproj` in git permette di aprire il progetto in Xcode senza una build (§6). |
 | D18 | Un SDK nativo condiviso viaggia in un pacchetto NuGet "carrier" dedicato. | Ogni integrazione incorpora la propria copia. | Due copie dello stesso SDK rompono il dexing su Android e duplicano le classi Objective-C su iOS (§6). |
 | D19 | Il runtime è un solo assembly: attributi, eccezioni, messaggistica e provider. Il pacchetto Bindery include anche gli strumenti di build. Nessuna API pubblica di canale o di codec. | Pacchetto Abstractions separato; interfacce pubbliche di messenger e codec. | I canali li usa solo il codice generato, e ogni API pubblica va versionata. Il punto di estensione per un codec futuro sono i generatori (§5.1). |
 | D20 | Nessun timeout nel framework: chi vuole un limite annulla il `CancellationToken`. | Attributo `[NativeTimeout]` e timeout globale. | Duplicano la cancellazione, che ogni metodo ha già. |
-| D21 | Tre progetti .NET: Runtime, Engine, Sdk, Maui. L'Engine è anche la CLI. | Un progetto per responsabilità (quattordici). | Le responsabilità restano come cartelle; un confine tra assembly serve solo dove cambia il target o la distribuzione (§4.1). |
+| D21 | Due progetti .NET di prodotto: runtime e packaging in `Bindery`, generazione e risoluzione nell’Engine. | Un progetto per responsabilità (quattordici). | Le responsabilità restano come cartelle; un confine tra assembly serve solo dove cambia il target o la distribuzione (§4.1). |
 | D22 | `BinderyHost.Start()` avvia il bridge senza contenitore DI; `services.AddBindery(host)` lo consegna poi al contenitore, che registra su di esso i propri moduli. Un solo bridge vivo per processo: il secondo avvio solleva `InvalidOperationException`. | Messenger creato solo dal contenitore; accesso statico globale al messenger. | Gli SDK vendor vanno inizializzati al lancio, prima che il contenitore esista; il core nativo è già unico per processo, quindi l'istanza esplicita lo rende visibile senza stato statico pubblico (§4.4). |
 
 ## 2. Analisi dell'esistente e posizionamento
@@ -94,9 +94,8 @@ Bindery riusa la catena di build che .NET offre già da .NET 9 e sostituisce sol
 | --- | --- | --- | --- |
 | [`XcodeProject`](https://learn.microsoft.com/en-us/dotnet/ios/building-apps/build-items) (da .NET 9) | Compila un `.xcodeproj`, produce XCARCHIVE e XCFRAMEWORK e li aggiunge come `NativeReference`. Metadati: `SchemeName`, `Configuration`, `CreateNativeReference`, `OutputPath`; inoltra `Kind`, `Frameworks`, `SmartLink`. | Generazione del progetto; percorso del framework core proveniente da NuGet; diagnostica su host non macOS; controllo dei privacy manifest. | Riusato così com'è per compilare il progetto generato. |
 | [`AndroidGradleProject`](https://learn.microsoft.com/dotnet/android/building-apps/build-items) (da .NET 9) | Compila un modulo Gradle e aggiunge gli AAR come `AndroidLibrary`. Metadati: `Configuration`, `ModuleName`, `OutputPath`, `CreateAndroidLibrary`; inoltra `Bind` e `Pack`. | Generazione del progetto e del wrapper; le dipendenze Maven del modulo non entrano nell'AAR; il default `Bind=true` va forzato a `false`. | Riusato con `Bind="false"` e `Pack="true"`. |
-| [`AndroidMavenLibrary`](https://learn.microsoft.com/en-us/dotnet/android/binding-libs/advanced-concepts/android-maven-library) (da .NET 9) | Scarica un artefatto da Maven Central, Google o un URL, lo aggiunge come `AndroidLibrary` e scarica i POM per la verifica delle dipendenze. | Dipendenze transitive, da dichiarare una per una; repository che richiedono autenticazione. | Riusato per gli artefatti senza binding NuGet, con `Bind="false"`. |
-| `AndroidLibrary` | Include JAR e AAR locali; `Bind="false"` li include senza binding, `Pack` li porta nel pacchetto. | Niente di rilevante. | Riusato per gli AAR locali: nessun fat AAR. |
-| `AndroidIgnoredJavaDependency`, `AndroidAdditionalJavaManifest` | Completano la verifica delle dipendenze Java. | — | Scritti da `add` quando una dipendenza è soddisfatta in altro modo. |
+| `AndroidMavenLibrary` | Download di artefatti Maven e relativi POM da parte del workload. | Risoluzione transitiva e repository autenticati. | Bindery risolve il grafo con Gradle e passa al workload i file come `AndroidLibrary`. |
+| `AndroidLibrary` | Include JAR e AAR nel workload. | Generazione di binding disattivata tramite `Bind="false"`. | Usato per gli artefatti locali e Maven che la build deve includere. |
 | `NativeReference` | Collega XCFramework, framework e librerie statiche. | Trasporto nel pacchetto NuGet da una libreria non-binding (assunzione 3). | Riusato per gli SDK Apple locali. |
 
 ### Cosa aggiunge Bindery
@@ -159,7 +158,7 @@ B è il ripiego previsto se M0 mostra problemi con A. La superficie C non cambia
 | SDK del fornitore | Collegato così com'è. Uno statico finisce dentro il framework del pacchetto. | Risolto al link finale dell'app. |
 | Costo | Un framework in più da caricare per pacchetto. | Nessuno all'avvio. |
 
-Il linkage statico resta un'opzione per pacchetto, introdotta in M5. **Conflitto segnalato:** la modalità "SDK non incluso nel pacchetto" (§13 del prompt) con un SDK Apple distribuito solo come libreria statica è incompatibile con il framework dinamico, perché il link incorporerebbe l'SDK. In quel caso il pacchetto deve essere statico.
+Il bridge iOS generato usa linkage dinamico. La build può collegarvi XCFramework statici. Un XCFramework statico con `Redistribute="false"` impedisce il pack, perché il suo codice è già incorporato nel bridge.
 
 **Altri aspetti**
 
@@ -227,19 +226,18 @@ Due progetti .NET di prodotto e due componenti nativi. L’Engine è un eseguibi
 | Progetto | Responsabilità | Dipende da |
 | --- | --- | --- |
 | `src/Bindery/Bindery.csproj` | Packaging, integrazione MSBuild e attributi dei contratti ed eccezioni pubbliche. Messaggistica interna: invio e ricezione delle buste, correlazione, cancellazione, flussi di eventi. Estensioni DI. Provider Apple e Android per target. Trasporta `BinderyCore.xcframework` e `bindery-core.aar`. | Astrazioni di DI e logging di Microsoft.Extensions |
-| `src/Bindery.Engine/Bindery.Engine.csproj` | Eseguibile unico per build e CLI. Cartelle: analisi dei contratti con Roslyn e diagnostiche BND1xxx; IR, serializzabile per il confronto di `sync`; generatori C#, Swift e Kotlin; scaffolding non distruttivo; sync; dipendenze native; comandi della CLI. | Roslyn |
+| `src/Bindery.Engine/Bindery.Engine.csproj` | Eseguibile della build. Analizza i contratti, genera C#, Swift e Kotlin, prepara i progetti nativi e risolve le dipendenze native. | Roslyn |
 | `native/apple/BinderyCore`, `native/android/bindery-core` | Bridge generico Swift e Kotlin. | — |
 
-Il runtime managed in `Bindery.dll` è indipendente da Roslyn e dall’Engine. Build e CLI eseguono lo stesso Engine, quindi analisi e generazione esistono una volta sola e non possono divergere. L'Engine gira fuori dal processo MSBuild per non entrare in conflitto con la versione di Roslyn del compilatore.
+Il runtime in `Bindery.dll` è indipendente da Roslyn e dall’Engine. MSBuild avvia l’Engine in un processo separato, con la sua versione di Roslyn.
 
-**Perché l'Engine genera anche il C#.** Un source generator non può scrivere i file Swift e Kotlin, quindi l'Engine serve in ogni caso. Affiancargli un generatore dentro il compilatore vorrebbe dire due host per la stessa analisi, una libreria condivisa vincolata a `netstandard2.0` e un controllo a runtime per scoprire se i due hanno prodotto risultati diversi. Con un solo Engine il C# generato è un insieme di file in `obj/bindery/` aggiunti alla compilazione, come fanno gli strumenti basati su file (per esempio Grpc.Tools). Il consumatore non perde nulla: usa l'interfaccia del contratto, scritta a mano, e l'estensione DI già compilata nel pacchetto.
+**Perché l'Engine genera anche il C#.** Un source generator non può scrivere i file Swift e Kotlin, quindi l'Engine serve in ogni caso. Affiancargli un generatore dentro il compilatore vorrebbe dire due host per la stessa analisi, una libreria condivisa vincolata a `netstandard2.0` e un controllo a runtime per scoprire se i due hanno prodotto risultati diversi. Con un solo Engine il C# generato è un insieme di file nella cartella intermedia del target aggiunti alla compilazione, come fanno gli strumenti basati su file (per esempio Grpc.Tools). Il consumatore non perde nulla: usa l'interfaccia del contratto, scritta a mano, e l'estensione DI già compilata nel pacchetto.
 
-### 4.2 Pacchetti NuGet pubblicati
+### 4.2 Pacchetti NuGet distribuiti
 
 | Pacchetto | Contenuto | Chi lo referenzia |
 | --- | --- | --- |
 | `Bindery` | Runtime managed, bridge nativi compilati, Engine in `tools/` e integrazione MSBuild. | Progetti di integrazione. |
-| `dotnet-bindery` | Lo stesso Engine, impacchettato come Global Tool e Local Tool. | Chi sviluppa l'integrazione. |
 
 Il consumer riceve transitivamente `Bindery`. La build dell’app usa il runtime, gli asset nativi e il target MAUI. Il riferimento diretto attiva la generazione nel progetto di integrazione tramite `build/Bindery.props`.
 
@@ -294,7 +292,7 @@ Gli handler ricevono un `BinderyContext` e possono implementare un protocollo op
 | BND2xxx | Generatori |
 | BND3xxx | Build MSBuild e host |
 | BND4xxx | Dipendenze e packaging |
-| BND5xxx | CLI e `doctor` |
+| BND5xxx | Invocazione dell’Engine e disponibilità di Xcode |
 | BND9xxx | Errori del runtime, riportati nelle eccezioni |
 
 ## 5. Protocollo e sistema dei contratti
@@ -402,7 +400,7 @@ I codec sono generati per intero: `Utf8JsonWriter` e `Utf8JsonReader` in C#, `Co
 ```text
 Contoso.Payments/
 ├─ Contoso.Payments.csproj        net11.0; net11.0-ios; net11.0-android
-├─ bindery.json                   configurazione                      [versionato]
+├─ Bindery.xml                    configurazione                      [versionato]
 ├─ Contracts/                     contratti C#                        [versionato]
 └─ native/
    ├─ apple/
@@ -422,21 +420,21 @@ Contoso.Payments/
          └─ kotlin/generated/        Generated Code                   [non versionato]
 ```
 
-- **Generated Code.** Il codice nativo sta solo nelle cartelle `Generated/` e `generated/`, con un'intestazione che ne vieta la modifica; il C# generato sta in `obj/bindery/`. Tutto è riscritto a ogni build.
-- **User Code.** Lo scaffolder crea un file utente solo se non esiste. Nessun comando lo modifica o lo cancella.
-- **Configurazione.** `bindery.json`, accanto al `.csproj`: prefisso del modulo, target minimi, linkage Apple, dipendenze native con versioni fissate, repository Maven.
-- **Controllo di versione.** Fuori restano solo il codice generato e gli output di build (`obj/`, DerivedData, `.gradle/`). Un clone pulito si compila con `dotnet build`, senza la CLI.
+- **Codice generato.** Il codice nativo sta nelle cartelle `Generated/` e `generated/`. Il C# generato sta nella cartella intermedia del target, sotto `bindery/`. L’Engine aggiorna i file quando ne cambia il contenuto.
+- **Codice utente.** La build crea gli stub solo quando i file degli handler non esistono. Le implementazioni e le modifiche manuali si fanno negli handler.
+- **Configurazione.** `Bindery.xml`, accanto al `.csproj`, contiene nome e prefisso del modulo, versioni minime, linkage Apple e dipendenze native. I percorsi relativi partono dalla cartella del progetto.
+- **Controllo di versione.** Committare configurazione, handler e file dei progetti nativi. Le cartelle del codice generato e gli output intermedi sono ignorati. Un clone pulito si compila con `dotnet build`.
 
 ### 6.2 Pipeline di `dotnet build`
 
-1. **Analisi dei contratti.** L'Engine analizza sorgenti e riferimenti del progetto e costruisce la IR. Il target dichiara input e output: se nulla è cambiato, l'Engine non viene avviato.
-2. **Generazione.** Nella stessa esecuzione l'Engine scrive il C# (proxy, codec, registrazione DI, stub) in `obj/bindery/` e riscrive le cartelle `Generated/` native.
-3. **Controllo dell'host.** Un target Apple su Windows o Linux fallisce con BND3001. `dotnet pack` fallisce con BND3002 se manca anche una sola piattaforma dichiarata: nessun pacchetto parziale.
-4. **Iniezione degli item.** I target aggiungono `XcodeProject`, `AndroidGradleProject`, `AndroidLibrary`, `AndroidMavenLibrary` e `NativeReference` a partire dalla configurazione. Il `.csproj` resta quasi vuoto.
+1. **Restore.** NuGet risolve i riferimenti dichiarati dal progetto, inclusi i binding Android espliciti e transitivi.
+2. **Analisi e generazione.** L’Engine legge o inizializza `Bindery.xml`, analizza sorgenti e riferimenti del target e aggiorna gli output che differiscono. Gli stub mancanti vengono creati.
+3. **Controllo dell’host.** Un target iOS richiede macOS (BND3001) e Xcode (BND5002). I workload .NET segnalano problemi di SDK, workload o JDK durante la build.
+4. **Iniezione degli item.** I target passano `XcodeProject` e `NativeReference` al workload iOS. Sul target Android passano `AndroidGradleProject` e gli `AndroidLibrary` calcolati dopo il restore.
 5. **Compilazione nativa.** La eseguono i workload .NET tramite `xcodebuild` e Gradle. Un handler non allineato al protocollo generato fa fallire questo passo: è la garanzia di coerenza chiesta dal prompt.
 6. **Compilazione C#.** Il compilatore riceve i file generati al passo 2 insieme ai sorgenti del progetto. Non ci sono source generator né analyzer di Bindery.
 
-La riproducibilità in CI poggia su Gradle Wrapper, versioni fissate nella configurazione, `Package.resolved` versionato e `doctor`, che verifica SDK, workload, Xcode e JDK.
+La riproducibilità in CI poggia sul Gradle Wrapper, sulle versioni dichiarate nel progetto e in `Bindery.xml` e su `Package.resolved` versionato.
 
 ### 6.3 Cosa è riusato e cosa è nuovo
 
@@ -445,12 +443,12 @@ La riproducibilità in CI poggia su Gradle Wrapper, versioni fissate nella confi
 | Compilare Swift in un XCFramework | `XcodeProject` | Generazione del `.xcodeproj`; percorso del core proveniente da NuGet; mappatura della configurazione Debug/Release. |
 | Compilare Kotlin in un AAR | `AndroidGradleProject` | Progetto Gradle, wrapper e configurazione Kotlin generati. |
 | AAR e JAR locali | `AndroidLibrary` con `Bind="false"` | Dichiarazione `compileOnly` nel progetto Gradle, così non serve un fat AAR. |
-| Artefatti Maven | `AndroidMavenLibrary`, verifica delle dipendenze Java con i relativi suggerimenti di pacchetti NuGet | Chiusura transitiva calcolata con Gradle; repository con autenticazione. |
+| Artefatti Maven | `AndroidLibrary` | Gradle risolve il grafo transitivo e l’Engine riutilizza i binding già ripristinati. |
 | XCFramework locali | `NativeReference` | Collegamento nel progetto Xcode generato. |
 | Swift Package Manager | Nessun item dedicato | Riferimenti ai package scritti nel `.xcodeproj` e risolti da `xcodebuild`. |
 | Merge del manifest, R8 | Toolchain di .NET for Android | Regole di conservazione generate per il bridge. |
-| Pacchetto NuGet | `Pack` sugli item, sidecar `.resources` | File di metadati degli artefatti nativi. Target `buildTransitive` solo da M5. |
-| Diagnostica su host non macOS | — | BND3001 e BND3002. |
+| Pacchetto NuGet | `Pack` sugli item, sidecar `.resources` | Il pacchetto di integrazione trasporta gli asset nativi. `Bindery` include l’adattatore MAUI tramite `buildTransitive`. |
+| Diagnostica su host non macOS | — | BND3001. |
 
 ### 6.4 Dipendenze native
 
@@ -458,33 +456,30 @@ La riproducibilità in CI poggia su Gradle Wrapper, versioni fissate nella confi
 
 | Tipo | Gestione |
 | --- | --- |
-| XCFramework locali | Copiati in `Frameworks/`, collegati nel progetto Xcode e aggiunti come `NativeReference`. Le architetture sono scelte dalle slice dell'XCFramework. |
-| Framework locali | Accettati con un avviso BND4xxx se manca la slice per il simulatore. |
-| Librerie statiche | Collegate dentro il framework del pacchetto, con module map generata dagli header. |
-| Swift Package Manager, binary target | Riferimento con versione esatta nel progetto Xcode; `Package.resolved` versionato. |
+| XCFramework locali | Usati dal percorso dichiarato. Gli SDK statici si collegano nel bridge. Quelli dinamici redistribuibili viaggiano come `NativeReference`. La build controlla le slice e il privacy manifest. |
+| Swift Package Manager | Versione minima e prodotti dichiarati in `Bindery.xml`. Xcode risolve i riferimenti del progetto generato. |
 
-Linking, embedding e risorse seguono il tipo di framework. Dipendenze di sistema non dichiarate, flag del linker e framework deboli si indicano in `bindery.json` o in `User.xcconfig`. Entitlement e chiavi di `Info.plist` appartengono all'app: il pacchetto li elenca nel proprio README.
+Per flag del linker e framework deboli usare `User.xcconfig`. Entitlement e chiavi di `Info.plist` appartengono all’app che consuma l’integrazione.
 
 **Android**
 
 | Tipo | Gestione |
 | --- | --- |
-| AAR e JAR locali | In `libs/`; `AndroidLibrary` con `Bind="false"` e `Pack="true"`. Nessun fat AAR. |
-| Maven Central, Google Maven | `add` calcola con Gradle la chiusura transitiva e la tratta come .NET MAUI tratta le proprie dipendenze AndroidX: diventano `PackageReference` solo gli artefatti da cui quelli incorporati dipendono direttamente, quando .NET for Android indica un pacchetto NuGet che li fornisce (AndroidX, Kotlin, Play Services; è il suggerimento dell'errore [XA4242](https://learn.microsoft.com/en-us/dotnet/android/messages/xa4242)). La versione è un minimo; quei pacchetti dichiarano le proprie dipendenze e NuGet risolve il resto insieme ai pacchetti dell'app. Un artefatto fuori dalla mappa diventa un `AndroidMavenLibrary` con `Bind="false"`, a meno che si raggiunga solo attraverso artefatti mappati: allora arriva con quei pacchetti. I vincoli dei BOM non contano come dipendenze. La versione scelta è la stabile più recente con lo stesso numero maggiore; un'app i cui pacchetti restano su un rilascio precedente (MAUI) fissa in `packageMappings` le versioni che ha in comune, e lì si può anche nominare un artefatto che altrimenti arriverebbe in modo transitivo. In una soluzione con Central Package Management i riferimenti non portano versione: quelle generate diventano `PackageVersion` solo per i pacchetti che `Directory.Packages.props` non fissa, quindi le versioni della soluzione prevalgono. Scartato il 9 dicembre 2026: riferire tutta la chiusura (58 pacchetti invece di 11 per un SDK reale, e il binding imponeva le proprie versioni all'app) e allineare le versioni leggendo i nuspec. Bindery non mantiene una mappa propria: le eccezioni si scrivono in `bindery.json`. |
-| Repository Maven privati | `AndroidMavenLibrary` non gestisce l'autenticazione: l'Engine scarica con Gradle, che usa le credenziali di `gradle.properties` o dell'ambiente, e aggiunge i file come `AndroidLibrary`. |
-| Altre dipendenze Gradle | Stesso percorso degli artefatti Maven. |
+| AAR e JAR locali | Usati dal percorso dichiarato e distribuiti in base a `Redistribute`. Dichiarare separatamente eventuali dipendenze dei binari locali. |
+| Maven Central, Google Maven | Gradle risolve gli artefatti diretti e transitivi. L’Engine confronta la mappa Maven–NuGet con il target Android in `project.assets.json` e passa al workload gli artefatti mancanti come `AndroidLibrary` con `Bind="false"`. |
+| Repository Maven privati | Dichiarati in `Bindery.xml`. Gradle gestisce il download e le credenziali tramite le proprietà dell’utente. |
 
-In nessun caso viene generato un binding delle API delle librerie.
+Per usare un’API C# di un binding Android, aggiungere il relativo NuGet al progetto di integrazione. `PackageMapping` può richiedere un binding già ripristinato, facoltativamente con versione esatta, forzare l’artefatto Maven (`maven`) o escluderlo (`ignore`). La versione NuGet si configura nel `PackageReference` o in `Directory.Packages.props`.
 
 ### 6.5 Conflitti e coesistenza
 
-- **Dipendenze Maven già fornite da NuGet.** La conversione del punto precedente evita di incorporare un JAR che l'app riceve già da un pacchetto AndroidX o Kotlin. Kotlin stdlib e coroutines non entrano mai negli AAR di Bindery.
+- **Dipendenze condivise con l’app.** Ripristinare il binding anche nel progetto di integrazione, con una versione allineata al grafo dell’app MAUI. Se il binding è aggiunto solo all’app dopo il pack, il pacchetto di integrazione può già contenere le stesse classi Java.
 - **Più pacchetti Bindery nella stessa app.** Il core arriva solo da `Bindery` e NuGet ne risolve una versione. Ogni modulo dichiara la versione di ABI e il core rifiuta quelle incompatibili. I moduli Swift hanno nomi univoci. Il codice Kotlin generato usa il livello di API Kotlin più basso supportato, quindi funziona con la stdlib più recente scelta da NuGet.
-- **Lo stesso SDK portato da due pacchetti.** Ogni pacchetto contiene un file di metadati con coordinate, versione e hash degli artefatti nativi incorporati. Un target nell'app li confronta e fallisce con BND4004, indicando la soluzione: spostare l'SDK in un pacchetto carrier condiviso (D18).
+- **Lo stesso SDK portato da due pacchetti.** Un pacchetto condiviso può fornire l’SDK a entrambi. Il controllo dedicato di coesistenza resta un criterio di M5.
 
 ### 6.6 Requisiti degli store
 
-- **Privacy manifest Apple.** Gli XCFramework dei fornitori portano il proprio. Quello del modulo sta in `PrivacyInfo.xcprivacy` e finisce nella radice del framework. `add` avvisa se un SDK importato ne è privo. Il [manifest a livello di app](https://learn.microsoft.com/dotnet/maui/ios/privacy-manifest) resta responsabilità dell'app.
+- **Privacy manifest Apple.** Quello del modulo sta in `PrivacyInfo.xcprivacy` e finisce nella radice del framework. La build avvisa se un XCFramework vendor ne è privo. Il manifest dell’app resta responsabilità dell’app.
 - **Regole R8/ProGuard.** Il modulo Gradle dichiara le regole per i consumatori: quelle generate conservano il punto d'ingresso del bridge e i registri dei dispatcher, quelle dell'utente stanno in `consumer-rules.pro`. Viaggiano dentro l'AAR.
 - **Manifest Android e permessi.** Dichiarati nel manifest del modulo e uniti a quello dell'app dalla toolchain di .NET for Android.
 - **Pagine da 16 KB.** Il bridge non contiene librerie `.so`. Per quelle degli SDK basta il controllo che .NET for Android esegue già alla build dell'app (avviso [XA0141](https://learn.microsoft.com/en-us/dotnet/android/messages/xa0141) per ogni libreria non allineata): Bindery non ne aggiunge uno proprio. [Google Play lo richiede](https://android-developers.googleblog.com/2025/07/transition-to-16-kb-page-sizes-android-apps-games-android-studio.html) dal 1º novembre 2025 per le app con codice nativo che puntano ad Android 15 o successivo.
@@ -496,11 +491,9 @@ In nessun caso viene generato un binding delle API delle librerie.
 | `lib/net11.0/` | Assembly con contratti e stub per i target non supportati. |
 | `lib/net11.0-ios/` | Assembly con i proxy; sidecar `.resources` con il framework del modulo e gli XCFramework degli SDK. |
 | `lib/net11.0-android/` | Assembly con i proxy; AAR del modulo e AAR/JAR degli SDK. |
-| `buildTransitive/` | Da M5: target per il controllo di coesistenza e per l'SDK fornito dal consumatore. |
-| Metadati | Elenco degli artefatti nativi incorporati. |
-| Dipendenze NuGet | `Bindery` e i pacchetti che forniscono le dipendenze Maven mappate. |
+| Dipendenze NuGet | `Bindery` e gli altri riferimenti NuGet dichiarati dal progetto, inclusi i binding Android condivisi. |
 
-**SDK non ridistribuibile.** Con `redistribute: false` su una dipendenza, l'SDK serve a compilare ma non entra nel pacchetto. Il consumatore indica il percorso con un item `BinderySdk`; se manca, la build fallisce con BND4002. Su iOS vale il vincolo di linkage statico segnalato in §3.2.
+**SDK non ridistribuibile.** `Redistribute="false"` in `Bindery.xml` lascia all’app il compito di fornire l’artefatto. Per un XCFramework statico la build segnala l’incompatibilità durante il pack (BND4006).
 
 ## 7. Roadmap per milestone
 
@@ -548,16 +541,12 @@ Contenuto: eventi, cancellazione, servizi inversi, contesto UI e lifecycle.
 
 ### M3 — Dipendenze e packaging iOS
 
-Contenuto: importazione XCFramework, `dotnet pack`, consumo da app separata, CLI dell'MVP.
+Contenuto: dipendenze XCFramework e SwiftPM, packaging e consumo da un’app separata.
 
-- `dotnet bindery add ios` importa un XCFramework statico e uno dinamico; l'handler ne usa le API. Una dipendenza Swift Package Manager viene risolta e compilata.
-- `dotnet pack` produce un pacchetto; un'app separata con il solo `PackageReference`, senza CLI installata, compila e funziona su simulatore e dispositivo.
-- `init`, `generate`, `sync`, `add` e `doctor` funzionano come Global Tool e come Local Tool, con le opzioni `--project`, `--framework`, `--configuration`, `--platform`, `--verbose`, `--output`.
-- `--dry-run` non scrive alcun file.
-- Dopo una modifica al contratto, `sync` elenca servizi, metodi e DTO aggiunti, rimossi o modificati, segnala i breaking change e indica gli handler da aggiornare. Gli hash dei file utente sono identici prima e dopo.
-- `doctor` segnala con codici BND5xxx l'assenza di Xcode, workload o JDK.
-- Il privacy manifest del modulo è presente nel bundle dell'app compilata.
-- `dotnet pack` su Linux fallisce con BND3002.
+- Gli handler usano un XCFramework statico e uno dinamico. Xcode risolve e compila una dipendenza SwiftPM.
+- `dotnet pack` produce un pacchetto che un’app separata usa con un `PackageReference`.
+- Una firma nativa incompatibile con il contratto C# emerge durante la build. I file utente vengono preservati.
+- Il privacy manifest del modulo è presente nel bundle dell’app compilata.
 
 ### M4 — Android (fine dell'MVP)
 
@@ -588,8 +577,7 @@ Contenuto: coesistenza di più pacchetti, requisiti degli store, documentazione 
 | Codec | JSON UTF-8 generato | Codec binari, interfacce di codec a runtime, negoziazione di versione |
 | Tipi | Tabella di §5.4 | Dizionari con chiavi complesse, converter personalizzati, enum `[Flags]` |
 | Piattaforme | iOS e Android su CoreCLR; NativeAOT su iOS | Mac Catalyst, NativeAOT su Android come target garantito, desktop |
-| CLI | `init`, `generate`, `sync`, `add`, `doctor` | `remove`, `list`, `validate`, `info`, `clean`, `open` |
-| Sync | Diagnostica dal confronto con git | Inserimento automatico degli stub mancanti con parser Swift e Kotlin |
+| Configurazione | `Bindery.xml` accanto al progetto di integrazione | — |
 | Build | Build incrementale | Caching avanzato |
 | Diagnostica | Errori BND alla build | Analyzer in tempo reale nell'IDE |
 | Packaging | Pacchetto singolo con SDK incluso | Linkage statico Apple, SDK fornito dal consumatore, controllo di coesistenza (M5); verifica dei requisiti dell'app alla build del consumatore |
@@ -606,14 +594,14 @@ I primi due rischi possono invalidare il meccanismo scelto e sono chiusi da M0. 
 | R3 | Java.Interop non espone la registrazione con puntatori a funzione, oppure CoreCLR su Android mostra instabilità. | Media | Medio | Tabella JNI grezza; in ultima istanza l'alternativa B di D5. | M0 |
 | R4 | Incompatibilità binaria Swift tra il core e i moduli compilati con versioni diverse di Xcode. | Media | Alto | Library evolution sul core, superficie pubblica minima, CI con due versioni di Xcode. Ripiego: interfaccia solo C anche tra modulo e core. | All'inizio di M2 |
 | R5 | Il linkage statico di codice Swift in un'app .NET richiede flag fragili. | Alta | Medio | Dinamico di default; statico solo su richiesta, documentato, in M5. | M5; in M0 solo come ripiego di R1 |
-| R6 | La conversione da artefatti Maven a pacchetti NuGet lascia classi duplicate o mancanti, oppure i suggerimenti di .NET non sono leggibili da `add` (assunzione 8). | Alta | Medio | Verifica delle dipendenze Java di .NET; override manuale in `bindery.json`; diagnostiche BND4xxx. | All'inizio di M4, con tre SDK reali |
+| R6 | Gli artefatti Maven e i binding ripristinati possono fornire classi duplicate o incompatibili. | Alta | Medio | Risoluzione dopo il restore, mapping in `Bindery.xml`, allineamento delle versioni NuGet e verifica R8 su un’app consumer. | M4 e 0.3.0 |
 | R7 | Il `.xcodeproj` generato si rompe con una nuova versione di Xcode. | Media | Medio | Modello minimo con cartelle sincronizzate; impostazioni in file `.xcconfig`; CI sulla versione minima e sull'ultima. | M1 |
 | R8 | Il C# è generato alla build: nell'IDE proxy ed estensione DI mancano finché il progetto non è stato compilato una volta. | Media | Basso | Il target di generazione gira anche nelle design-time build, come per gli altri generatori basati su file; il consumatore usa il pacchetto compilato e non ne risente. | M1 |
 | R9 | L'Engine fuori processo rallenta la build incrementale. | Media | Basso | Input e output dichiarati sul target: senza modifiche l'Engine non parte. Soglia misurata in CI per la build senza modifiche. | M1 |
 | R10 | JSON e Base64 sono lenti per payload grandi o scambi molto frequenti. | Media | Basso | Punto di estensione dei codec; benchmark; linee guida sulle dimensioni. | M2 |
 | R11 | L'Activity trasparente perde il risultato se il processo viene terminato durante l'attività esterna. | Media | Medio | Errore dedicato alla ripresa; limite documentato; inoltro esplicito disponibile all'app ospite. | M4 |
 | R12 | Su iPad con più finestre il "contesto corrente" è ambiguo. | Media | Basso | Si usa la scena attiva in primo piano; scelta esplicita della scena dopo l'MVP. | M2 |
-| R13 | La documentazione di .NET 11 è ancora incoerente (Xcode richiesto, residui su Mono) e NativeAOT su Android è sperimentale. | Alta | Basso | `doctor` legge i requisiti dal workload; matrice CI con versioni fissate. | — |
+| R13 | La documentazione di .NET 11 è ancora incoerente (Xcode richiesto, residui su Mono) e NativeAOT su Android è sperimentale. | Alta | Basso | I workload verificano i requisiti di build. Usare una matrice CI con versioni fissate. | — |
 | R14 | Un SDK proprietario viene ridistribuito per errore. | Bassa | Alto | `dotnet pack` elenca i binari di terze parti incorporati con un avviso BND4xxx; modalità senza ridistribuzione. | M3 |
 | R15 | Il nome "Bindery" o l'id del tool sono già occupati. | Media | Basso | Verifica e riserva del prefisso prima della prima pubblicazione; stato della verifica in §9. | — |
 
@@ -630,7 +618,7 @@ Restano sette decisioni del committente: la 1, la 5 e la 7 sono già prese; la 9
 
 ### Disponibilità del nome
 
-Il nome scelto dal committente è Bindery. La disponibilità non è ancora verificata: le pagine di nuget.org per gli id esatti `Bindery` e `dotnet-bindery` non erano raggiungibili da questo ambiente. Una ricerca non ha mostrato pacchetti con questo nome; il più vicino è [Binder](https://www.nuget.org/packages/Binder/), uno strumento che genera data layer per iOS e Android. Conviene riservare subito il prefisso NuGet `Bindery.` e il nome dell'organizzazione su GitHub.
+Il progetto si chiama Bindery e usa l’identificativo NuGet `Bindery`. La distribuzione locale è descritta nel [README](../README.md).
 
 ### Decisioni richieste
 
@@ -639,10 +627,10 @@ Il nome scelto dal committente è Bindery. La disponibilità non è ancora verif
 3. **Pacchetto solo Android.** Il vincolo deciso vieta i pacchetti parziali silenziosi. Si vuole ammettere un pacchetto solo Android prodotto su Linux con un'opzione esplicita, oppure vietarlo sempre?
 4. **Codice generato nel repository.** Non versionato (D17) oppure versionato, per poter aprire il progetto nativo senza una build preliminare.
 5. **Minimo Android.** Restare su API 24 con i tipi data del core è scartato. Deciso il 3 dicembre 2026: minimo API 28, con `java.time`.
-6. **Ridistribuzione degli SDK.** `add` include l'SDK nel pacchetto per impostazione predefinita, con avviso, oppure chiede ogni volta.
+6. **Ridistribuzione degli SDK.** Il valore predefinito è `Redistribute="true"`. Il packaging di un XCFramework statico con `Redistribute="false"` fallisce perché il binario è già linkato nel bridge.
 7. **Adattatore MAUI.** Pubblicarlo con l'MVP: deciso il 3 dicembre 2026. La parte iOS arriva in M2, quella Android in M4.
 8. **NativeAOT su Android e Mac Catalyst.** Confermare che restano fuori dalle garanzie dell'MVP.
-9. ~~**`sync` e snapshot.**~~ Deciso il 3 dicembre 2026: niente snapshot, `sync` confronta con git. Il comando è nell'MVP per decisione del committente. La compilazione nativa segnala però già ogni handler non allineato, con file e riga: lo snapshot versionato aggiunge solo un elenco leggibile delle modifiche. Confermare, oppure rimandare `sync` e `bindery.snapshot.json` a dopo l'MVP.
+9. **Compatibilità dei contratti.** L’autore dell’integrazione gestisce versioni e deprecazioni. Le firme degli handler vengono verificate dai compilatori nativi.
 10. **Hook di URL e push, adattatore MAUI.** Gli stessi inoltri si possono esprimere come normali metodi di contratto, chiamati dall'app ospite con la stessa riga di codice per hook. In quel caso il core conserva solo contesto UI e risultati di Activity, e l'adattatore MAUI non ha più nulla da collegare. Confermare la decisione 7, oppure semplificare.
 
 ## Fonti

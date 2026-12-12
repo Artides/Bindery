@@ -1,7 +1,7 @@
 using Bindery.Engine.Analysis;
 using Bindery.Engine.Native;
 
-namespace Bindery.Engine.Cli;
+namespace Bindery.Engine.Build;
 
 /// <summary>Entry points used by the package's MSBuild targets.</summary>
 internal static class Commands

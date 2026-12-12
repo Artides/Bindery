@@ -1,6 +1,6 @@
 using System.Diagnostics;
 
-namespace Bindery.Engine.Cli;
+namespace Bindery.Engine.Build;
 
 /// <summary>Runs an external tool and captures its output.</summary>
 public static class Tool

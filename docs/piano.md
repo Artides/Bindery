@@ -15,7 +15,15 @@ Legenda: `[x]` completato e verificato · `[~]` completato con una riserva (vedi
 | M4 — Android (fine dell'MVP) | ✅ Completata, una verifica manuale e un criterio da confrontare col prompt | [m4-esito.md](m4-esito.md) |
 | M5 — Consolidamento | 🚧 **Prossima** | — |
 
-**Punto attuale:** il 9 dicembre 2026 sono entrati i metodi sincroni e `BinderyHost` (versione 0.2.0, vedi sotto). M4 chiusa il 3 dicembre 2026: l'MVP gira su iOS e Android, da sorgenti e da pacchetto. Restano i breakpoint Swift/Kotlin (manuale) e il confronto con gli otto punti della Definition of Success. Prossima: M5.
+**Punto attuale.** Bindery 0.3.0 integra inizializzazione, generazione e dipendenze native nella build MSBuild. Restano le verifiche manuali dei breakpoint Swift/Kotlin, la verifica su dispositivi fisici e i criteri di M5. Il [README](../README.md) descrive il flusso corrente.
+
+## Dopo l'MVP — integrazione nella build (versione 0.3.0)
+
+- [x] Prima build parallela di una libreria pulita con un riferimento a `Bindery`, inclusi i target iOS e Android
+- [x] Migrazione da 0.2.0 e da configurazione JSON a `Bindery.xml`
+- [x] Rigenerazione dopo modifiche al contratto e ricostruzione dei progetti nativi mancanti, con handler preservati e diff Git pulito alla seconda build
+- [x] Risoluzione Maven dopo il restore e riutilizzo dei binding NuGet già ripristinati. Pack di Greeter e build dell’app consumer Android in Release con R8
+- [x] Build dell’app consumer iOS per simulatore in Debug e Release
 
 ## Dopo l'MVP — metodi sincroni e avvio prima del contenitore (9 dicembre 2026, versione 0.2.0)
 
@@ -26,18 +34,7 @@ Nati dal primo pacchetto reale con un SDK vendor di telemetria: l'SDK va inizial
 - [x] Unit test: analizzatore, file di riferimento dei tre generatori, messenger (`SynchronousCallTests`)
 - [x] Self-test `synchronous` nell'esempio Greeter, con l'host avviato prima del contenitore e chiamate sincrone dal main thread: simulatore iOS (Debug)
 - [x] Lo stesso self-test su emulatore Android (Pixel_7, API 33, Debug)
-- [ ] Release e NativeAOT dei metodi sincroni; pacchetto consumer (`run-sim.sh … Consumer`) da rifare con 0.2.0
-
-## Dopo l'MVP — `add android` come MAUI (9–10 dicembre 2026)
-
-Le dipendenze NuGet seguono la regola di .NET MAUI: solo quelle dirette, come versioni minime, il resto transitivo (design §6.4).
-
-- [x] `PackageReference` solo per ciò da cui gli artefatti incorporati dipendono direttamente
-- [x] Ciò che si raggiunge solo attraverso pacchetti NuGet non viene né riferito né incorporato (varianti `-jvm`, BOM)
-- [x] I vincoli dei BOM non contano come dipendenze
-- [x] Scartati: riferire tutta la chiusura, allineare le versioni dai nuspec (`Align`), scegliere la versione più bassa che soddisfa Maven
-- [x] Central Package Management: con `ManagePackageVersionsCentrally` i riferimenti non portano versione e quelle generate valgono solo per i pacchetti che `Directory.Packages.props` non fissa (prima NU1008)
-- [ ] Aperto: la verifica dei POM (`VerifyDependencies="false"`) resta a carico del progetto
+- [ ] Release e NativeAOT dei metodi sincroni; self-test dell’app consumer sul simulatore per la versione corrente
 
 ## Decisioni aperte
 
@@ -82,14 +79,9 @@ Le dipendenze NuGet seguono la regola di .NET MAUI: solo quelle dirette, come ve
 
 ## M3 — Dipendenze e packaging iOS ✅
 
-- [x] `dotnet bindery add ios` importa un XCFramework statico e uno dinamico, usati dall'handler; una dipendenza Swift Package Manager (swift-numerics `RealModule`) viene risolta e compilata
-- [~] `dotnet pack` produce i pacchetti; un'app separata con il solo `PackageReference`, senza CLI, compila e passa i self-test sul simulatore (Debug e Release); per dispositivo compila, l'esecuzione è da verificare a mano
-- [x] `init`, `generate`, `sync`, `add`, `doctor` come Global Tool (`--tool-path`) e Local Tool (manifest), con `--project`, `--framework`, `--configuration`, `--platform`, `--verbose`, `--output`
-- [x] `--dry-run` non scrive alcun file
-- [x] `sync` confronta i contratti con git: elenca servizi, metodi e DTO aggiunti, rimossi o modificati, segnala i breaking change (BND5007, `--fail-on-breaking`) e gli handler da aggiornare; i file utente restano identici
-- [x] `doctor` segnala con BND5xxx l'assenza di Xcode, workload o JDK, e un Xcode di versione sbagliata (BND5006)
-- [x] Il privacy manifest del modulo (e quello dell'SDK dinamico) è nel bundle dell'app compilata
-- [~] `dotnet pack` su Linux fallisce con BND3002: verificato simulando l'host (`-p:BinderyHostIsMac=false`), non su una macchina Linux
+- [x] Un XCFramework statico e uno dinamico sono usati dall’handler. Xcode risolve e compila il prodotto SwiftPM `RealModule`
+- [~] Un’app separata ripristina il pacchetto di integrazione e passa i self-test sul simulatore. Per il dispositivo è stata verificata la compilazione
+- [x] Il privacy manifest del modulo e quello dell’SDK dinamico sono presenti nel bundle compilato
 
 ## M4 — Android (fine dell'MVP) ✅
 
@@ -111,6 +103,6 @@ Le dipendenze NuGet seguono la regola di .NET MAUI: solo quelle dirette, come ve
 ## Verifiche manuali in sospeso
 
 - [ ] Esecuzione su un iPhone fisico: Release CoreCLR e NativeAOT (M0, M1), e l'app consumer dei pacchetti (M3)
-- [ ] BND3001 / BND3002 su una macchina Linux reale (M1, M3)
+- [ ] Diagnostica BND3001 per un target iOS su una macchina Linux reale
 - [ ] Breakpoint in Swift (Xcode, attach al processo) e in Kotlin (Android Studio, attach al processo) durante il debug dell'app .NET (M4, assunzione 7)
 - [ ] Self-test su un telefono Android fisico arm64, Debug e Release (M4)

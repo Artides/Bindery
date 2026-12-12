@@ -1,5 +1,5 @@
 using Bindery.Engine.Analysis;
-using Bindery.Engine.Cli;
+using Bindery.Engine.Build;
 
 namespace Bindery.Engine;
 
@@ -20,7 +20,7 @@ public static class Program
             return command switch
             {
                 "--version" or "version" => Version(),
-                _ => Cli.Commands.Run(command, rest),
+                _ => Commands.Run(command, rest),
             };
         }
         catch (ArgumentException ex)

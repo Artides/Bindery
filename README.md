@@ -6,6 +6,8 @@ Bindery turns a C# interface into a typed .NET client and the native code that d
 
 This guide builds `Acme.Device`, a library that exposes battery status to an iOS or Android app. The complete implementation is in the [Battery sample](samples/Battery).
 
+The [Bindery skill](skills/bindery/SKILL.md) describes the same workflow for coding agents working on consumer projects.
+
 ## 1. Prepare the mobile toolchain
 
 - Use the .NET SDK in [global.json](global.json). Install the workloads for the targets your library already declares, for example `dotnet workload install ios android`. MAUI apps also need the MAUI workload.
