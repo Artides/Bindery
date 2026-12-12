@@ -14,10 +14,12 @@
     <RootNamespace>Contoso.Greeter.App</RootNamespace>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <TrimMode Condition="'$(Configuration)' == 'Release'">full</TrimMode>
+    <!-- The iOS 27.2 simulator linker needs SDK trimming to drop unused StoreKit symbols. -->
+    <TrimMode Condition="'$(Configuration)' == 'Debug' And $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">partial</TrimMode>
     <AndroidLinkTool Condition="'$(Configuration)' == 'Release'">r8</AndroidLinkTool>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Contoso.Greeter" Version="0.2.0" />
+    <PackageReference Include="Contoso.Greeter" Version="0.3.0" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
     <!-- Same app code and self-tests as the source-built samples. -->
     <Compile Include="../../Greeter/Shared/*.cs" LinkBase="Shared" />

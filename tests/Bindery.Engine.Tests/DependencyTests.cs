@@ -1,12 +1,9 @@
 using System.Buffers.Binary;
-using Bindery.Engine.Analysis;
-using Bindery.Engine.Cli;
-using Bindery.Engine.Config;
 using Bindery.Engine.Native;
 
 namespace Bindery.Engine.Tests;
 
-/// <summary>XCFramework inspection, <c>bindery add ios</c>, <c>bindery init</c> and <c>--dry-run</c>.</summary>
+/// <summary>XCFramework inspection.</summary>
 public sealed class DependencyTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "bindery-deps-" + Guid.NewGuid().ToString("N"));
@@ -43,18 +40,6 @@ public sealed class DependencyTests : IDisposable
         return path;
     }
 
-    private string Project()
-    {
-        string dir = Path.Combine(_root, "proj");
-        Directory.CreateDirectory(dir);
-        File.WriteAllText(Path.Combine(dir, "Proj.csproj"), "<Project Sdk=\"Microsoft.NET.Sdk\" />");
-        return dir;
-    }
-
-    private static string[] Snapshot(string dir) =>
-        [.. Directory.EnumerateFileSystemEntries(dir, "*", SearchOption.AllDirectories)
-            .Select(f => $"{f}|{(File.Exists(f) ? File.ReadAllText(f) : "")}").Order(StringComparer.Ordinal)];
-
     [Fact]
     public void ReadsSlicesLinkageAndPrivacyManifest()
     {
@@ -72,60 +57,4 @@ public sealed class DependencyTests : IDisposable
     public void RejectsWhatIsNotAnXcframework() =>
         Assert.Throws<InvalidDataException>(() => XcframeworkInfo.Read(_root));
 
-    [Fact]
-    public void AddIosCopiesFrameworksAndUpdatesTheConfiguration()
-    {
-        string project = Project();
-        string dyn = FakeXcframework("Dyn", dynamic: true, privacy: true);
-        string stat = FakeXcframework("Stat", dynamic: false, simulator: false);
-        int exit = AddCommand.Run(CliOptions.Parse(["ios", "--project", project, "--xcframework", dyn, "--xcframework", stat, "--no-redistribute",
-            "--spm", "https://github.com/apple/swift-numerics", "--version", "1.1.1", "--product", "RealModule"], "--xcframework", "--spm", "--version", "--product"));
-        Assert.Equal(0, exit);
-
-        var config = BinderyConfig.Load(project);
-        Assert.Equal(["Frameworks/Dyn.xcframework", "Frameworks/Stat.xcframework"], config.Ios.Frameworks.Select(f => f.Path));
-        Assert.All(config.Ios.Frameworks, f => Assert.False(f.Redistribute));
-        Assert.Equal("RealModule", Assert.Single(Assert.Single(config.Ios.SwiftPackages).Products));
-        Assert.True(File.Exists(Path.Combine(project, "native", "apple", "Frameworks", "Stat.xcframework", "ios-arm64", "Stat.framework", "Stat")));
-        Assert.Equal(AppleLinkage.Static, XcframeworkInfo.Read(Path.Combine(project, "native", "apple", "Frameworks", "Stat.xcframework")).Linkage);
-    }
-
-    [Fact]
-    public void AddWarnsAboutMissingSlicesAndPrivacyManifest()
-    {
-        string project = Project();
-        var output = new StringWriter();
-        var previous = Console.Out;
-        Console.SetOut(output);
-        try { AddCommand.Run(CliOptions.Parse(["ios", "--project", project, "--xcframework", FakeXcframework("Stat", dynamic: false, simulator: false)], "--xcframework")); }
-        finally { Console.SetOut(previous); }
-        Assert.Contains(Codes.MissingSimulatorSlice, output.ToString());
-        Assert.Contains(Codes.MissingPrivacyManifest, output.ToString());
-    }
-
-    [Fact]
-    public void DryRunWritesNothing()
-    {
-        string project = Project();
-        var before = Snapshot(project);
-        Assert.Equal(0, InitCommand.Run(CliOptions.Parse(["--project", project, "--dry-run"], "--prefix", "--name")));
-        Assert.Equal(0, AddCommand.Run(CliOptions.Parse(["ios", "--project", project, "--dry-run", "--xcframework", FakeXcframework("Dyn", dynamic: true)], "--xcframework")));
-        Assert.Equal(before, Snapshot(project));
-    }
-
-    [Fact]
-    public void InitCreatesTheSkeletonOnceAndKeepsUserFiles()
-    {
-        string project = Project();
-        Assert.Equal(0, InitCommand.Run(CliOptions.Parse(["--project", project, "--prefix", "acme.shop"], "--prefix", "--name")));
-        Assert.Equal("acme.shop", BinderyConfig.Load(project).Module.Prefix);
-        foreach (var f in new[] { "native/.gitignore", "native/apple/User.xcconfig", "native/apple/PrivacyInfo.xcprivacy", "native/apple/Handlers/.gitkeep", "native/android/.gitkeep" })
-            Assert.True(File.Exists(Path.Combine(project, f)), f);
-
-        string user = Path.Combine(project, "native", "apple", "User.xcconfig");
-        File.WriteAllText(user, "MINE = 1\n");
-        var before = Snapshot(project);
-        Assert.Equal(0, InitCommand.Run(CliOptions.Parse(["--project", project], "--prefix", "--name")));
-        Assert.Equal(before, Snapshot(project));
-    }
 }

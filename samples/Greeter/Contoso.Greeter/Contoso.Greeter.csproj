@@ -7,6 +7,10 @@
     <Description>Sample Bindery integration package.</Description>
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
-  <Import Project="native/android/Bindery.Dependencies.props" />
-  <Import Project="$(BinderyRepoRoot)samples/Bindery.Source.targets" />
+  <ItemGroup>
+    <PackageReference Include="Bindery" Version="$(Version)" />
+    <!-- Markwon also uses AndroidX Annotation. The restored binding supplies its Java classes. -->
+    <PackageReference Include="Xamarin.AndroidX.Annotation" Version="1.11.0"
+                      Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'" />
+  </ItemGroup>
 </Project>

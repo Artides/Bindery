@@ -1,0 +1,15 @@
+<Bindery>
+  <Module />
+  <IOS MinimumVersion="15.0" Linkage="dynamic">
+    <XCFramework Path="native/apple/Frameworks/ContosoAnalytics.xcframework" />
+    <XCFramework Path="native/apple/Frameworks/ContosoCrypto.xcframework" />
+    <SwiftPackage Url="https://github.com/apple/swift-numerics" Version="1.1.1">
+      <Product Name="RealModule" />
+    </SwiftPackage>
+  </IOS>
+  <Android MinSdk="28">
+    <Maven Group="io.noties.markwon" Artifact="core" Version="4.6.2" Repository="MavenCentral" />
+    <Library Path="native/android/libs/contoso-analytics.aar" />
+    <Library Path="native/android/libs/contoso-crypto.jar" />
+  </Android>
+</Bindery>

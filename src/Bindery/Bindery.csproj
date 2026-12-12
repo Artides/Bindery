@@ -59,7 +59,7 @@
     <RemoveDir Directories="$(_BinderyEnginePublishDir)" />
     <MSBuild Projects="../Bindery.Engine/Bindery.Engine.csproj" Targets="Publish"
              RemoveProperties="TargetFramework;RuntimeIdentifier;RuntimeIdentifiers;PublishAot;SelfContained;TrimMode"
-             Properties="Configuration=$(Configuration);PublishDir=$(_BinderyEnginePublishDir);PackAsTool=false;UseAppHost=false" />
+             Properties="Configuration=$(Configuration);PublishDir=$(_BinderyEnginePublishDir);UseAppHost=false" />
     <ItemGroup>
       <None Include="$(_BinderyEnginePublishDir)**/*" Exclude="$(_BinderyEnginePublishDir)**/*.pdb" Pack="true" PackagePath="tools/%(RecursiveDir)" />
     </ItemGroup>

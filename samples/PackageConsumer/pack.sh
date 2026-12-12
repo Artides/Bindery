@@ -1,17 +1,12 @@
 #!/bin/bash
-# Packs Bindery, dotnet-bindery and the Contoso.Greeter integration package into
-# artifacts/packages, and empties the consumer's private package cache so it sees the new bits.
+# Build the packages used by the samples. The default feed is configured in samples/nuget.config.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-case "$(xcodebuild -version 2>/dev/null | head -1)" in
-  "Xcode 27.2"*) ;;
-  *) echo "pack.sh: Xcode 27.2 is required; select it or export DEVELOPER_DIR" >&2; exit 2 ;;
-esac
-OUT="${1:-artifacts/packages}"
-if [[ $# -eq 0 ]]; then
-  rm -rf "$OUT" artifacts/consumer-packages
+FEED="$PWD/artifacts/packages"
+dotnet pack src/Bindery/Bindery.csproj -c Release -o "$FEED" -nologo
+dotnet pack samples/Greeter/Contoso.Greeter -c Release -o "$FEED" -nologo
+if [[ $# -ne 0 ]]; then
+  mkdir -p "$1"
+  cp "$FEED"/{Bindery,Contoso.Greeter}.*.nupkg "$1/"
 fi
-for p in src/Bindery/Bindery.csproj src/Bindery.Engine/Bindery.Engine.csproj samples/Greeter/Contoso.Greeter; do
-  dotnet pack "$p" -c Release -o "$OUT" -nologo -v q
-done
-ls "$OUT"
+ls "$FEED"

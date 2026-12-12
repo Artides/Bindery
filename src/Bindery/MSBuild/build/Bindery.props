@@ -12,8 +12,11 @@
   <ItemGroup>
     <!-- Native sources are not C#: keep them out of the default globs, but visible in the IDE. -->
     <Compile Remove="native/**" />
+    <UpToDateCheckInput Include="Bindery.xml" Condition="Exists('Bindery.xml')" />
+    <UpToDateCheckInput Include="native/**/*.swift;native/**/*.kt;native/**/*.xcconfig"
+                       Exclude="native/**/Generated/**;native/**/generated/**;native/**/build/**;native/**/.gradle/**" />
     <None Remove="native/**" />
     <None Include="native/**" Exclude="native/**/build/**;native/**/.gradle/**;native/**/.bindery/**;native/**/*.xcodeproj/**/xcuserdata/**" Visible="true" />
-    <None Include="bindery.json" Condition="Exists('bindery.json')" />
+
   </ItemGroup>
 </Project>

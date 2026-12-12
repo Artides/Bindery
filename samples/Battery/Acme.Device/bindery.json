@@ -1,5 +1,0 @@
-{
-  "module": {},
-  "ios": { "minimumVersion": "15.0", "linkage": "dynamic", "frameworks": [], "swiftPackages": [] },
-  "android": { "minSdk": 28, "dependencies": [], "libraries": [], "repositories": [], "packageMappings": {} }
-}

@@ -6,61 +6,25 @@ Bindery turns a C# interface into a typed .NET client and the native code that d
 
 This guide builds `Acme.Device`, a library that exposes battery status to an iOS or Android app. The complete implementation is in the [Battery sample](samples/Battery).
 
-## 1. Install the CLI and check your environment
+The [Bindery skill](skills/bindery/SKILL.md) describes the same workflow for coding agents working on consumer projects.
 
-- Install the .NET SDK pinned in [global.json](global.json). For both platforms, run `dotnet workload install ios android`. Install the `maui` workload too if you are building a MAUI app.
-- For iOS, use macOS with Xcode 27.2 selected. The native build targets arm64 on devices and Apple silicon simulators. The sample targets iOS 15 and later.
-- For Android, install JDK 17 or later and the Android SDK, including API 36 for the native Gradle projects. Set `ANDROID_HOME` to your SDK directory. The sample runs on Android API 28 and later.
+## 1. Prepare the mobile toolchain
 
-Use the same version of the `dotnet-bindery` tool and the `Bindery` NuGet package. The commands below use the local packages built from this checkout. Run this block from the Bindery repository root.
+- Use the .NET SDK in [global.json](global.json). Install the workloads for the targets your library already declares, for example `dotnet workload install ios android`. MAUI apps also need the MAUI workload.
+- iOS builds use macOS and Xcode 27.2 with this SDK. The native projects target arm64 devices and Apple silicon simulators.
+- Android builds use JDK 17+ and the Android SDK, including API 36 for Gradle. The Android workload reports missing SDK components and accepts `AndroidSdkDirectory` and `JavaSdkDirectory` when automatic discovery needs help.
 
-```sh
-./samples/PackageConsumer/pack.sh
-BINDERY_FEED="$PWD/artifacts/packages"
+## 2. Add Bindery to your library
 
-dotnet tool install --global dotnet-bindery --version 0.2.0 \
-  --source "$BINDERY_FEED"
-export PATH="$PATH:$HOME/.dotnet/tools"
-
-bindery --version
-bindery doctor
-```
-
-The version above matches [Directory.Build.props](Directory.Build.props). If you already have the tool installed, use `dotnet tool update` with the same arguments. For an Android-only environment, run `bindery doctor --platform android`. For an iOS-only environment, use `--platform ios`.
-
-## 2. Create an integration library with `bindery init`
-
-From the directory where you want to create your library, run the following in the same shell so `BINDERY_FEED` is available. The NuGet configuration applies to projects in this directory and its subdirectories. If you already have a NuGet configuration here, add the local feed to it and skip `dotnet new nugetconfig`.
+Add the NuGet package to the project in Rider, or run the following alongside the library's `.csproj`.
 
 ```sh
-dotnet new nugetconfig
-dotnet nuget add source "$BINDERY_FEED" --name bindery-local --configfile nuget.config
-
-dotnet new classlib -n Acme.Device -f net11.0
-cd Acme.Device
-bindery init
+dotnet add package Bindery --version 0.3.0
 ```
 
-`init` creates `bindery.json` and the starting files under `native/`. It prints the changes to make in your project file. Apply them to `Acme.Device.csproj` and set the minimum OS versions.
+For this repository's local feed, run `./samples/PackageConsumer/pack.sh` from the repository root. Add the absolute path to `artifacts/packages` to your workspace's NuGet sources. The repository samples already use it through [samples/nuget.config](samples/nuget.config).
 
-```xml
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <TargetFrameworks>net11.0;net11.0-ios;net11.0-android</TargetFrameworks>
-    <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">15.0</SupportedOSPlatformVersion>
-    <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">28</SupportedOSPlatformVersion>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
-  </PropertyGroup>
-  <ItemGroup>
-    <PackageReference Include="Bindery" Version="0.2.0" />
-  </ItemGroup>
-</Project>
-```
-
-Keep `net11.0` for platform-independent references to your contracts. The mobile targets supply the native transport. For a single-platform library, pass `--platform ios` or `--platform android` to `init` and use the frameworks it prints.
-
-The module name defaults to `AcmeDevice` and the service ID prefix to `acme.device`, both derived from the package ID. Set them at creation with `--name` and `--prefix` when you need explicit names. Use `--force` to rewrite an existing `bindery.json`.
+Keep the library's existing target frameworks. For example, the Battery library uses `net11.0-ios` and `net11.0-android`, plus `net11.0` for platform-independent references to its contracts. Bindery reads the evaluated targets in each build.
 
 ## 3. Write the C# contract
 
@@ -101,44 +65,9 @@ void Track(string name);          // on the calling thread
 
 A synchronous handler blocks its caller, so keep long work in `Task` methods. A synchronous `[MainThread]` call made from a background thread waits for the main thread: do not make it while the main thread is waiting for that thread.
 
-## 4. Add native SDK dependencies with `bindery add`
+## 4. Build and implement the native handlers
 
-The battery example uses platform APIs directly, so you can continue to generation. When your own handlers need a vendor SDK, run the appropriate commands from your integration project. Replace the illustrative local file paths with paths to your SDK files.
-
-```sh
-# iOS
-bindery add ios --xcframework ../vendor/Analytics.xcframework
-bindery add ios --spm https://github.com/apple/swift-numerics \
-  --version 1.1.1 --product RealModule
-
-# Android
-bindery add android --maven io.noties.markwon:core:4.6.2
-bindery add android --aar ../vendor/analytics.aar --jar ../vendor/crypto.jar
-```
-
-- **iOS.** Bindery copies local XCFrameworks into `native/apple/Frameworks/` and records Swift package URLs, minimum versions, and products in `bindery.json`.
-- **Android.** Bindery copies local AARs and JARs into `native/android/libs/`. For Maven dependencies, it resolves the transitive dependency graph and writes the result to `native/android/Bindery.Dependencies.props`. Dependencies with matching .NET packages become NuGet references. Other Maven artifacts become `AndroidMavenLibrary` items.
-
-After the first successful `bindery add android`, add this directly inside the integration library's `<Project>` element. Commit the generated file so restore can see the same dependencies on other machines.
-
-```xml
-<Import Project="native/android/Bindery.Dependencies.props" />
-```
-
-Use `--dry-run` to preview changes. For a private Maven feed, configure a named entry in `android.repositories` in `bindery.json` and pass `--repository <name>`. Use `android.packageMappings` to override how a Maven component maps to a NuGet package, stays a Maven artifact (`maven`), or is skipped (`ignore`). Use `--no-redistribute` for an XCFramework, Maven artifact, AAR, or JAR that should be used at build time without being included in your package. In a solution that uses Central Package Management the generated references carry no version: `Directory.Packages.props` decides, and the generated versions apply only to packages it does not list.
-
-The [Greeter integration](samples/Greeter/Contoso.Greeter) shows both platforms' dependency configuration and the generated Android import.
-
-## 5. Generate and implement the native handlers
-
-Run `generate` once for each mobile target you configured.
-
-```sh
-bindery generate --platform ios
-bindery generate --platform android
-```
-
-This generates bindings without compiling the native libraries. Use `--framework net11.0-ios` or `--framework net11.0-android` to select the target framework explicitly. Run `dotnet restore` before using `generate --dry-run`.
+Use **Build** in Rider or run `dotnet build`. The first build creates `Bindery.xml` next to the project and generates the native project, glue and initial handler files for each mobile target. To build just one target, use `dotnet build -f net11.0-ios` or `dotnet build -f net11.0-android`.
 
 | Path | What you do there |
 | --- | --- |
@@ -153,7 +82,51 @@ Bindery creates each handler stub once and preserves your edits when you regener
 dotnet build
 ```
 
-A normal build also runs the generator. It compiles the iOS and Android handlers into the native libraries used by your integration. Commit `bindery.json` and the native files, including the generated Xcode project. The scaffold's `native/.gitignore` covers intermediate generated code and build outputs.
+Commit `Bindery.xml` and your native files, including the handlers and generated project files. Bindery recreates missing generated files and leaves unchanged files untouched. If a changed C# contract requires a new handler method or signature, the native compiler reports the mismatch during the build. Use normal library versioning and `[Obsolete]` to manage changes for consumers.
+
+## 5. Declare native SDK dependencies in Bindery.xml
+
+Place `Bindery.xml` beside the library's `.csproj`, edit it and build again. All relative `Path` values start at that directory. Absolute paths are accepted. Use repository-relative paths for files shared with other developers. Bindery uses local vendor files in place.
+
+```xml
+<Bindery>
+  <Module Name="AcmeDevice" Prefix="acme.device" />
+  <IOS MinimumVersion="15.0" Linkage="dynamic">
+    <XCFramework Path="vendor/Analytics.xcframework" Redistribute="true" />
+    <SwiftPackage Url="https://github.com/apple/swift-numerics" Version="1.1.1">
+      <Product Name="RealModule" />
+    </SwiftPackage>
+  </IOS>
+  <Android MinSdk="28">
+    <Maven Group="io.noties.markwon" Artifact="core" Version="4.6.2" />
+    <Maven Group="com.example" Artifact="sdk" Version="2.0.0" Repository="vendor" />
+    <Library Path="vendor/analytics.aar" />
+    <Library Path="vendor/crypto.jar" Redistribute="false" />
+    <Repository Name="vendor" Url="https://maven.example.com/releases" Authenticated="true" />
+    <PackageMapping Maven="androidx.annotation:annotation" Use="Xamarin.AndroidX.Annotation/1.11.0" />
+  </Android>
+</Bindery>
+```
+
+| Element | Attributes and defaults |
+| --- | --- |
+| `Module` | Optional `Name` and `Prefix` default to values derived from the package ID. |
+| `IOS` | Optional `MinimumVersion` defaults to `15.0`. The generated bridge uses `Linkage="dynamic"`. Static vendor XCFrameworks are supported. |
+| `XCFramework` | Required `Path`. `Redistribute` defaults to `true`. Build checks slices, linkage and privacy manifest. With `false`, the consuming app supplies a dynamic framework. A static framework is linked into the bridge, so packing it with `false` is an error. |
+| `SwiftPackage` | Required `Url`, minimum `Version` and at least one `Product Name="…"`. Xcode resolves the products. |
+| `Android` | Optional `MinSdk` defaults to `28`. Set the .NET target's supported OS version to match your app and its native requirements. |
+| `Maven` | Required `Group`, `Artifact` and `Version`. Optional `Repository` selects `Google`, `MavenCentral` or a declared repository for this coordinate. `Redistribute` defaults to `true` and applies to this artifact. Gradle also resolves transitive artifacts. |
+| `Library` | Required `Path` to a local AAR or JAR. `Redistribute` defaults to `true`. Declare any dependencies of local binaries separately. The consuming app supplies libraries marked `false`. |
+| `Repository` | Required `Name` and absolute `Url`. `Authenticated` defaults to `false`. For `true`, configure Gradle properties `<Name>Username` and `<Name>Password` in your user Gradle setup. |
+| `PackageMapping` | Required `Maven="group:artifact"` and `Use`. Use a restored NuGet ID, an exact `ID/version`, `maven` to force the Maven artifact, or `ignore` to have the app supply it separately. |
+
+Android resolves Maven dependencies **after** NuGet restore. It uses bindings already restored for the library's Android target where the .NET for Android package map or an explicit mapping identifies them. Other artifacts travel as native Android libraries and are callable from Kotlin. AndroidX, Kotlin, and other dependencies that previously received automatic NuGet references expose C# binding APIs when the integration declares the corresponding NuGet package. Add those package references to the integration project if you use their C# APIs or share the same Java classes with the app. A package that already embeds an artifact can conflict with a binding added only in the app. Repack the integration with the shared binding restored there as well.
+
+### Migrating an existing integration
+
+Build once with the new package. If `Bindery.xml` is missing, Bindery imports `bindery.json`, including custom module and platform settings, and converts legacy paths relative to `native/apple` and `native/android`. The JSON stays on disk and `Bindery.xml` takes precedence on subsequent builds. Review and commit the XML. Move any binding packages you still use from the old generated dependencies file to explicit `PackageReference` items, then delete the old `Bindery.Dependencies.props` import and file.
+
+The [Greeter integration](samples/Greeter/Contoso.Greeter/Bindery.xml) has examples for both platforms. It uses Markwon from Maven and shares AndroidX Annotation with its restored binding package.
 
 ## 6. Call the integration from your .NET app
 
@@ -191,19 +164,7 @@ Inject `IBatteryService` into a page or view model and call `await battery.GetSt
 
 For calls in the other direction, declare a contract with `[ManagedService]`, implement it in the app, and register it with `AddManagedService<TContract, TImplementation>()`. The native handlers call the generated Swift or Kotlin client. Greeter includes a [working example of managed and native contracts](samples/Greeter/Contoso.Greeter/Contracts/GreeterContracts.cs).
 
-## 7. Check contract changes with `bindery sync`
-
-Once the project is in Git, compare a contract change against the last commit or a release tag before shipping it.
-
-```sh
-bindery sync
-bindery sync --base v1.2.0
-bindery sync --base main --fail-on-breaking
-```
-
-`sync` compares the working tree against `HEAD` by default. It reports compatible additions and breaking changes, such as a removed method or a new required field. Use `--fail-on-breaking` to make the check fail in CI when a breaking change is found. After changing a contract, regenerate and build to find native handlers that need updated signatures.
-
-## 8. Ship the integration as a NuGet package
+## 7. Ship the integration as a NuGet package
 
 From the integration project directory, pack the library and register its output directory as a local feed. Add the source once per workspace.
 
@@ -221,42 +182,14 @@ The package contains the integration assembly and native assets for the requeste
 
 The app keeps the same registration and service calls. The Bindery runtime restores transitively. App developers need the usual .NET mobile build tools for their target platform.
 
-## AI coding agents
-
-The [Bindery skill](skills/bindery/SKILL.md) guides coding agents working in .NET consumer projects through service changes, integration setup, and vendor SDK registration.
-
-For Codex, run these commands from the root of your consumer repository. Replace `/path/to/Bindery` with the absolute path to your Bindery checkout.
-
-```sh
-mkdir -p .agents/skills
-cp -R "/path/to/Bindery/skills/bindery" .agents/skills/
-```
-
-Open Codex in the consumer repository and ask in natural language, or prefix your request with `$bindery` to select the skill explicitly.
-
-> Add a method to the existing battery service and implement it on iOS and Android.
-
-## CLI reference
-
-| Command | When to use it |
-| --- | --- |
-| `bindery doctor [--platform ios\|android]` | Check the SDK, workloads, and native toolchain. |
-| `bindery init [--name …] [--prefix …] [--platform …]` | Create the configuration and native starting files. |
-| `bindery add ios` / `bindery add android` | Add or update a native dependency. |
-| `bindery generate [--framework …] [--configuration Release]` | Regenerate code and native projects from your contracts. |
-| `bindery sync [--base …] [--fail-on-breaking]` | Review contract changes against a Git revision. |
-| `bindery --help` | View the CLI's command and option list. |
-
-Run project commands from a directory containing a single `.csproj`, or point them at your integration with `--project path/to/Acme.Device.csproj`.
-
 ### Troubleshooting
 
 | Symptom | What to check |
 | --- | --- |
 | iOS build reports the wrong Xcode version | Check `xcodebuild -version` and select Xcode 27.2, or set `DEVELOPER_DIR` to that installation's `Contents/Developer` directory. |
 | A call throws `NativeMethodNotImplementedException` | Replace the generated stub in the handler for the platform you are running. |
-| A Swift or Kotlin handler stops compiling after a C# change | Regenerate, then update the handler to match the generated protocol. |
-| Android restore misses a dependency registered by `bindery add` | Check the `Bindery.Dependencies.props` import in the integration project. |
+| A Swift or Kotlin handler stops compiling after a C# change | Update the handler to match the generated protocol and build again. |
+| A mapping requires a missing NuGet package | Add the indicated Android package reference to the integration library and build again. |
 | The app still runs the old implementation after repacking | Pack with a new version and update the app's reference, or restore from a fresh NuGet package cache. |
 
 - [Battery sample](samples/Battery) for the complete integration and MAUI app.

@@ -67,8 +67,24 @@ public sealed class OutputWriter
     public bool CreateIfMissing(string path, string content)
     {
         if (File.Exists(path)) return false;
-        Write(path, content);
-        return true;
+        if (DryRun)
+        {
+            Written.Add(path);
+            return true;
+        }
+
+        // All inner builds can initialize shared files. Publish a complete file in one move.
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            File.WriteAllText(temp, content.Replace("\r\n", "\n"), new UTF8Encoding(false));
+            try { File.Move(temp, path); }
+            catch (IOException) when (File.Exists(path)) { return false; }
+            Written.Add(path);
+            return true;
+        }
+        finally { File.Delete(temp); }
     }
 
     /// <summary>Records stale files in <see cref="Deleted"/> without removing them in a dry run.</summary>

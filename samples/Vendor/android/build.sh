@@ -2,7 +2,7 @@
 # Builds the stand-in Android vendor SDKs used by the Greeter sample:
 #   ../out/android/contoso-analytics.aar   an AAR (manifest + classes)
 #   ../out/android/contoso-crypto.jar      a plain JAR
-# They are then imported with: bindery add android --aar <path> / --jar <path>
+# Declare their paths as Library elements in Bindery.xml.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 OUT="$HERE/../out/android"
