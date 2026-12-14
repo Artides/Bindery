@@ -2,12 +2,13 @@
   <!-- The single executable used by MSBuild. Never shipped in an app. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <UseAppHost>false</UseAppHost>
     <!-- Always a portable framework-dependent tool, whatever the app build passes globally. -->
     <RuntimeIdentifier />
     <PublishAot>false</PublishAot>
     <SelfContained>false</SelfContained>
     <TrimMode />
-    <TargetFramework>net11.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>Bindery.Engine</RootNamespace>
     <RollForward>Major</RollForward>
     <InvariantGlobalization>true</InvariantGlobalization>

@@ -17,8 +17,8 @@ case "$(xcodebuild -version 2>/dev/null | head -1)" in
   *) echo "run-sim.sh: Xcode 27.2 is required; select it or export DEVELOPER_DIR" >&2; exit 2 ;;
 esac
 
-dotnet build "$PROJECT" -c "$CONFIG" -f net11.0-ios -r iossimulator-arm64 -nologo -v q "$@"
-APP=$(ls -d "$PROJECT"/bin/"$CONFIG"/net11.0-ios/iossimulator-arm64/*.app | head -1)
+dotnet build "$PROJECT" -c "$CONFIG" -f net10.0-ios -r iossimulator-arm64 -nologo -v q "$@"
+APP=$(ls -d "$PROJECT"/bin/"$CONFIG"/net10.0-ios/iossimulator-arm64/*.app | head -1)
 # BINDERY_SIM_UDID picks a simulator; otherwise the newest single-display iPhone ("iPhone Duo" has two
 # displays and, on iOS 27.2, stops forwarding the app's stdout after a pending "Open in…" alert).
 DEV=${BINDERY_SIM_UDID:-$(xcrun simctl list devices available -j | python3 -c '

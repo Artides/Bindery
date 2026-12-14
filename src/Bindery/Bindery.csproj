@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFrameworks>net11.0;net11.0-ios;net11.0-android</TargetFrameworks>
-    <TargetFrameworks Condition="'$(BinderyAppleHost)' == 'false'">net11.0;net11.0-android</TargetFrameworks>
+    <TargetFrameworks>net10.0;net10.0-ios;net10.0-android</TargetFrameworks>
+    <TargetFrameworks Condition="'$(BinderyAppleHost)' == 'false'">net10.0;net10.0-android</TargetFrameworks>
     <RootNamespace>Bindery</RootNamespace>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <IsAotCompatible>true</IsAotCompatible>
@@ -9,7 +9,7 @@
     <NoWarn>$(NoWarn);CS1591;NU5100</NoWarn>
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">15.0</SupportedOSPlatformVersion>
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">28</SupportedOSPlatformVersion>
-    <PackageId>Clover.Bindery</PackageId>
+    <PackageId>Bindery.Native</PackageId>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <Description>Contract-first C# bindings for Swift and Kotlin, including the build integration and runtime.</Description>
     <_BinderyEnginePublishDir>$(MSBuildProjectDirectory)/obj/$(Configuration)/engine/</_BinderyEnginePublishDir>
@@ -26,6 +26,9 @@
     <None Include="MSBuild/buildTransitive/BinderyMauiLifecycleExtensions.cs" Pack="true" PackagePath="buildTransitive/" />
     <ProjectReference Include="../Bindery.Engine/Bindery.Engine.csproj"
                       ReferenceOutputAssembly="false" Private="false" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Options" Version="10.0.0" />
     <InternalsVisibleTo Include="Bindery.Runtime.Tests" />
   </ItemGroup>
   <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) != 'ios'">
@@ -38,7 +41,7 @@
   <Target Name="_BinderyBuildRepositoryEngine">
     <MSBuild Projects="../Bindery.Engine/Bindery.Engine.csproj" Targets="Build"
              RemoveProperties="TargetFramework;RuntimeIdentifier;RuntimeIdentifiers;PublishAot;SelfContained;TrimMode"
-             Properties="Configuration=$(Configuration);UseAppHost=false">
+             Properties="Configuration=$(Configuration)">
       <Output TaskParameter="TargetOutputs" PropertyName="BinderyEngineAssembly" />
     </MSBuild>
     <PropertyGroup>
@@ -76,7 +79,7 @@
     <RemoveDir Directories="$(_BinderyEnginePublishDir)" />
     <MSBuild Projects="../Bindery.Engine/Bindery.Engine.csproj" Targets="Publish"
              RemoveProperties="TargetFramework;RuntimeIdentifier;RuntimeIdentifiers;PublishAot;SelfContained;TrimMode"
-             Properties="Configuration=$(Configuration);PublishDir=$(_BinderyEnginePublishDir);UseAppHost=false" />
+             Properties="Configuration=$(Configuration);PublishDir=$(_BinderyEnginePublishDir)" />
     <ItemGroup>
       <None Include="$(_BinderyEnginePublishDir)**/*" Exclude="$(_BinderyEnginePublishDir)**/*.pdb" Pack="true" PackagePath="tools/%(RecursiveDir)" />
     </ItemGroup>

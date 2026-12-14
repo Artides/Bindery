@@ -1,4 +1,4 @@
-# Clover.Bindery
+# Bindery.Native
 
 Bindery lets .NET apps call Swift and Kotlin APIs through C# interfaces. Define a contract in a .NET integration library, then implement it in Swift for iOS or Kotlin for Android. During the build, MSBuild generates the typed C# proxies, native bridges, and Xcode or Gradle projects.
 
@@ -7,7 +7,7 @@ Bindery lets .NET apps call Swift and Kotlin APIs through C# interfaces. Define 
 Add a direct package reference from your integration library:
 
 ```sh
-dotnet add package Clover.Bindery
+dotnet add package Bindery.Native
 ```
 
 Define your service interface, configure the integration in `Bindery.xml`, and build the library to generate the native projects. Implement the native handlers, then reference the integration library from your app and call the service through its C# interface.
@@ -16,7 +16,7 @@ Bindery supports synchronous calls, async methods, cancellable streams, and call
 
 ## Build requirements
 
-- .NET 11 SDK and the .NET workload for your target platform.
+- .NET 10 SDK and the .NET workload for your target platform.
 - iOS builds require macOS and Xcode 27.2.
 - Android builds require JDK 17 or later and the Android SDK.
 - MAUI apps also require the MAUI workload.

@@ -4,7 +4,7 @@
     PackageReference, with Bindery resolved transitively through Contoso.Greeter (M3, M4).
   -->
   <PropertyGroup>
-    <TargetFrameworks>net11.0-ios;net11.0-android</TargetFrameworks>
+    <TargetFrameworks>net10.0-ios;net10.0-android</TargetFrameworks>
     <OutputType>Exe</OutputType>
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">15.0</SupportedOSPlatformVersion>
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">28</SupportedOSPlatformVersion>
@@ -19,8 +19,7 @@
     <AndroidLinkTool Condition="'$(Configuration)' == 'Release'">r8</AndroidLinkTool>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Contoso.Greeter" Version="0.3.0" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
+    <PackageReference Include="Contoso.Greeter" Version="0.3.2" />
     <!-- Same app code and self-tests as the source-built samples. -->
     <Compile Include="../../Greeter/Shared/*.cs" LinkBase="Shared" />
   </ItemGroup>

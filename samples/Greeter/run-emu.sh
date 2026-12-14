@@ -16,8 +16,8 @@ SERIAL=${BINDERY_ADB_SERIAL:-$("$ADB" devices | awk 'NR>1 && $2=="device" {print
 [ -n "$SERIAL" ] || { echo "no Android device or emulator"; exit 2; }
 A=("$ADB" -s "$SERIAL")
 
-dotnet build "$PROJECT" -c "$CONFIG" -f net11.0-android -nologo -v q -p:EmbedAssembliesIntoApk=true "$@"
-APK=$(ls "$PROJECT"/bin/"$CONFIG"/net11.0-android*/*-Signed.apk | head -1)
+dotnet build "$PROJECT" -c "$CONFIG" -f net10.0-android -nologo -v q -p:EmbedAssembliesIntoApk=true "$@"
+APK=$(ls "$PROJECT"/bin/"$CONFIG"/net10.0-android*/*-Signed.apk | head -1)
 "${A[@]}" uninstall "$PACKAGE" >/dev/null 2>&1 || true
 "${A[@]}" install -r -t "$APK" >/dev/null
 "${A[@]}" logcat -c

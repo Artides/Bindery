@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFrameworks>net11.0;net11.0-ios;net11.0-android</TargetFrameworks>
+    <TargetFrameworks>net10.0;net10.0-ios;net10.0-android</TargetFrameworks>
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">15.0</SupportedOSPlatformVersion>
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">28</SupportedOSPlatformVersion>
     <PackageId>Acme.Device</PackageId>
@@ -8,6 +8,6 @@
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Clover.Bindery" Version="$(Version)" />
+    <PackageReference Include="Bindery.Native" Version="$(Version)" />
   </ItemGroup>
 </Project>

@@ -15,7 +15,14 @@ Legenda: `[x]` completato e verificato · `[~]` completato con una riserva (vedi
 | M4 — Android (fine dell'MVP) | ✅ Completata, una verifica manuale e un criterio da confrontare col prompt | [m4-esito.md](m4-esito.md) |
 | M5 — Consolidamento | 🚧 **Prossima** | — |
 
-**Punto attuale.** Bindery 0.3.0 integra inizializzazione, generazione e dipendenze native nella build MSBuild. Il motore .NET avvia le toolchain native direttamente. Restano le verifiche manuali dei breakpoint Swift/Kotlin, la verifica su dispositivi fisici e i criteri di M5. Il [README](../README.md) descrive il flusso corrente.
+**Punto attuale.** Bindery 0.3.2 usa .NET 10 per la libreria e il motore MSBuild. Il pacchetto `Bindery.Native` dichiara le dipendenze di dependency injection anche per i progetti senza MAUI. Il motore .NET avvia le toolchain native direttamente. Restano le verifiche manuali dei breakpoint Swift/Kotlin, la verifica su dispositivi fisici e i criteri di M5. Il [README](../README.md) descrive il flusso corrente.
+
+## Dopo l'MVP — compatibilità .NET 10 (versione 0.3.1)
+
+- [x] Suite .NET 10 su macOS con 115 test, inclusa la compilazione del C# generato.
+- [x] Pack di `Clover.Bindery` e `Contoso.Greeter` per .NET 10, iOS e Android. Il manifest NuGet include le dipendenze DI per tutti e tre i target.
+- [x] Build di Greeter Consumer senza MAUI per simulatore iOS e Android, con le dipendenze DI risolte tramite il pacchetto di integrazione.
+- [x] Build dell’esempio Battery con MAUI per simulatore iOS e Android, con il runtime predefinito dei workload.
 
 ## Dopo l'MVP — integrazione nella build (versione 0.3.0)
 

@@ -73,7 +73,7 @@
   <h2 id="heading-requirements">Requirements <a class="permalink" href="#requirements" aria-label="Link to Requirements">#</a></h2>
   
 <ul>
-  <li><strong>.NET.</strong> Use the SDK pinned by <a href="https://github.com/Artides/Bindery/blob/main/global.json">global.json</a> (11.0.100 in this checkout). Install the workloads for each target you build. The Battery app also uses the MAUI workload.</li>
+  <li><strong>.NET.</strong> Use the SDK pinned by <a href="https://github.com/Artides/Bindery/blob/main/global.json">global.json</a> (10.0.404 in this checkout). Install the workloads for each target you build. The Battery app also uses the MAUI workload.</li>
   <li><strong>iOS.</strong> Build on macOS with Xcode 27.2 for this SDK. The generated bridge targets arm64 devices and Apple silicon simulators. Battery targets iOS 15 or later.</li>
   <li><strong>Android.</strong> Install JDK 17+ and the Android SDK, including API 36 for Gradle. Battery targets API 28 or later. Set <code>AndroidSdkDirectory</code> and <code>JavaSdkDirectory</code> if automatic discovery needs help.</li>
 </ul>
@@ -87,7 +87,7 @@ dotnet workload install maui</code></pre>
 </section><section class="doc-section" id="install" aria-labelledby="heading-install">
   <h2 id="heading-install">Install Bindery <a class="permalink" href="#install" aria-label="Link to Install Bindery">#</a></h2>
   
-<p>This checkout uses Bindery <code>0.3.0</code>. Build a local NuGet feed from the repository root before restoring the samples when the feed lacks this version.</p>
+<p>This checkout uses Bindery <code>0.3.2</code>. Build a local NuGet feed from the repository root before restoring the samples when the feed lacks this version.</p>
 <div class="codebox">
   <div class="codebar"><span>sh</span></div>
   <pre tabindex="0" aria-label="sh"><code data-language="sh">git clone https://github.com/Artides/Bindery.git
@@ -95,7 +95,7 @@ cd Bindery
 ./samples/PackageConsumer/pack.sh</code></pre>
 </div>
 <p>The script packs Bindery and Greeter into <code>artifacts/packages</code>. It builds the mobile targets, so use the iOS and Android toolchains above. The samples already reference the feed through <a href="https://github.com/Artides/Bindery/blob/main/samples/nuget.config">samples/nuget.config</a>.</p>
-<p>For a separate app workspace, copy the absolute feed path into the command below and run it from your workspace root. Create <code>nuget.config</code> with <code>dotnet new nugetconfig</code> if your workspace needs one. If your workspace uses package source mapping, map <code>Clover.Bindery</code> to the local source and keep the feeds for your other dependencies.</p>
+<p>For a separate app workspace, copy the absolute feed path into the command below and run it from your workspace root. Create <code>nuget.config</code> with <code>dotnet new nugetconfig</code> if your workspace needs one. If your workspace uses package source mapping, map <code>Bindery.Native</code> to the local source and keep the feeds for your other dependencies.</p>
 <div class="codebox">
   <div class="codebar"><span>sh</span></div>
   <pre tabindex="0" aria-label="sh"><code data-language="sh">dotnet nuget add source &quot;/absolute/path/to/Bindery/artifacts/packages&quot; \
@@ -104,7 +104,7 @@ cd Bindery
 <p>From an existing integration library directory, add a direct package reference. Use your solution’s versioning conventions if it uses central package management. The tutorial below includes this reference in the complete project file.</p>
 <div class="codebox">
   <div class="codebar"><span>Integration project</span></div>
-  <pre tabindex="0" aria-label="Install Bindery"><code data-language="sh">dotnet add package Clover.Bindery --version 0.3.0</code></pre>
+  <pre tabindex="0" aria-label="Install Bindery"><code data-language="sh">dotnet add package Bindery.Native --version 0.3.2</code></pre>
 </div>
   <nav class="step-nav" aria-label="Adjacent sections for Install Bindery"><a href="#requirements">← Requirements</a><a href="#first-integration">Build the Battery integration →</a></nav>
 </section><section class="doc-section" id="first-integration" aria-labelledby="heading-first-integration">
@@ -115,17 +115,17 @@ cd Bindery
 <h3 id="create-library">1. Create the integration library <a class="permalink" href="#create-library" aria-label="Link to 1. Create the integration library">#</a></h3>
 <div class="codebox">
   <div class="codebar"><span>sh</span></div>
-  <pre tabindex="0" aria-label="sh"><code data-language="sh">dotnet new classlib -n Acme.Device -f net11.0
+  <pre tabindex="0" aria-label="sh"><code data-language="sh">dotnet new classlib -n Acme.Device -f net10.0
 cd Acme.Device</code></pre>
 </div>
-<p>Replace <code>Acme.Device.csproj</code> with the project below. Keep the plain <code>net11.0</code> target if shared .NET projects need to reference the contracts.</p>
+<p>Replace <code>Acme.Device.csproj</code> with the project below. Keep the plain <code>net10.0</code> target if shared .NET projects need to reference the contracts.</p>
 <h3 id="add-package">2. Add the package reference <a class="permalink" href="#add-package" aria-label="Link to 2. Add the package reference">#</a></h3>
-<p>The direct <code>Bindery</code> reference activates its MSBuild targets. The version below matches the local feed from <a href="#install">installation</a>.</p>
+<p>The direct <code>Bindery.Native</code> reference activates its MSBuild targets. The version below matches the local feed from <a href="#install">installation</a>.</p>
 <div class="codebox">
   <div class="codebar"><span>Acme.Device.csproj</span></div>
   <pre tabindex="0" aria-label="Acme.Device.csproj"><code data-language="xml">&lt;Project Sdk=&quot;Microsoft.NET.Sdk&quot;&gt;
   &lt;PropertyGroup&gt;
-    &lt;TargetFrameworks&gt;net11.0;net11.0-ios;net11.0-android&lt;/TargetFrameworks&gt;
+    &lt;TargetFrameworks&gt;net10.0;net10.0-ios;net10.0-android&lt;/TargetFrameworks&gt;
     &lt;SupportedOSPlatformVersion Condition=&quot;$([MSBuild]::GetTargetPlatformIdentifier(&#x27;$(TargetFramework)&#x27;)) == &#x27;ios&#x27;&quot;&gt;15.0&lt;/SupportedOSPlatformVersion&gt;
     &lt;SupportedOSPlatformVersion Condition=&quot;$([MSBuild]::GetTargetPlatformIdentifier(&#x27;$(TargetFramework)&#x27;)) == &#x27;android&#x27;&quot;&gt;28&lt;/SupportedOSPlatformVersion&gt;
     &lt;PackageId&gt;Acme.Device&lt;/PackageId&gt;
@@ -134,7 +134,7 @@ cd Acme.Device</code></pre>
     &lt;IsAotCompatible&gt;true&lt;/IsAotCompatible&gt;
   &lt;/PropertyGroup&gt;
   &lt;ItemGroup&gt;
-    &lt;PackageReference Include=&quot;Clover.Bindery&quot; Version=&quot;0.3.0&quot; /&gt;
+    &lt;PackageReference Include=&quot;Bindery.Native&quot; Version=&quot;0.3.2&quot; /&gt;
   &lt;/ItemGroup&gt;
 &lt;/Project&gt;</code></pre>
 </div>
@@ -172,8 +172,8 @@ public sealed record BatteryState(double Level, ChargeStatus Status, DateTime Re
   <pre tabindex="0" aria-label="sh"><code data-language="sh">dotnet build
 
 # Or choose one target:
-dotnet build -f net11.0-ios
-dotnet build -f net11.0-android</code></pre>
+dotnet build -f net10.0-ios
+dotnet build -f net10.0-android</code></pre>
 </div>
 
 <h3 id="generated-files">5. Find the generated files <a class="permalink" href="#generated-files" aria-label="Link to 5. Find the generated files">#</a></h3>
@@ -430,12 +430,12 @@ public sealed class BatteryPage : ContentPage
 <div class="tabset" data-tabs aria-label="Build commands by platform">
 <section data-tab="iOS" id="build-ios"><h3 class="fallback-title">iOS</h3><div class="codebox">
   <div class="codebar"><span>iOS build</span></div>
-  <pre tabindex="0" aria-label="iOS build"><code data-language="sh">dotnet build samples/Battery/Acme.Device.MauiApp -f net11.0-ios</code></pre>
+  <pre tabindex="0" aria-label="iOS build"><code data-language="sh">dotnet build samples/Battery/Acme.Device.MauiApp -f net10.0-ios</code></pre>
 </div><p>Run it from your IDE on an Apple silicon simulator or a signed device. A simulator can report that battery level is unavailable.</p>
-<aside class="note"><strong>iOS toolchain caveat</strong><p>During verification with the pinned iOS workload and Xcode 27.2, the Battery integration library built, but the MAUI simulator app failed in generated Objective-C with duplicate Foundation interfaces. The Android app built successfully.</p></aside></section>
+</section>
 <section data-tab="Android" id="build-android"><h3 class="fallback-title">Android</h3><div class="codebox">
   <div class="codebar"><span>Android build</span></div>
-  <pre tabindex="0" aria-label="Android build"><code data-language="sh">dotnet build samples/Battery/Acme.Device.MauiApp -f net11.0-android</code></pre>
+  <pre tabindex="0" aria-label="Android build"><code data-language="sh">dotnet build samples/Battery/Acme.Device.MauiApp -f net10.0-android</code></pre>
 </div><p>Run it from your IDE on an API 28+ emulator or connected device.</p></section>
 </div>
 <p>Open the Battery page and check the level or unavailable message, charge status, and timestamp. The timestamp should refresh while the stream runs. Tap <strong>Test native confirmation</strong> and choose an action to see the result returned to C#.</p>

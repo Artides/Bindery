@@ -4,7 +4,7 @@
   <p><strong>Native APIs. One C# contract.</strong></p>
   <p>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-247254" alt="MIT license"></a>
-    <a href="global.json"><img src="https://img.shields.io/badge/.NET-11-512bd4" alt=".NET 11"></a>
+    <a href="global.json"><img src="https://img.shields.io/badge/.NET-10-512bd4" alt=".NET 10"></a>
     <a href="samples/Battery"><img src="https://img.shields.io/badge/platforms-iOS%20%2B%20Android-314c46" alt="iOS and Android"></a>
   </p>
   <p>
@@ -45,12 +45,12 @@ From the repository root, build the local NuGet feed and try Battery on either m
 
 ```sh
 ./samples/PackageConsumer/pack.sh
-dotnet build samples/Battery/Acme.Device.MauiApp -f net11.0-ios
+dotnet build samples/Battery/Acme.Device.MauiApp -f net10.0-ios
 # Or build for Android:
-dotnet build samples/Battery/Acme.Device.MauiApp -f net11.0-android
+dotnet build samples/Battery/Acme.Device.MauiApp -f net10.0-android
 ```
 
-For your own integration, add the local feed to your workspace and reference the `Clover.Bindery` package directly in the integration library. Follow the [Battery walkthrough](https://artides.github.io/Bindery/documentation.html#first-integration) and [installation guide](https://artides.github.io/Bindery/documentation.html#install).
+For your own integration, add the local feed to your workspace and reference the `Bindery.Native` package directly in the integration library. Follow the [Battery walkthrough](https://artides.github.io/Bindery/documentation.html#first-integration) and [installation guide](https://artides.github.io/Bindery/documentation.html#install).
 
 ## What you can build
 
@@ -60,6 +60,8 @@ For your own integration, add the local feed to your workspace and reference the
 - Regenerate the bridge while preserving existing handlers, then ship a reusable integration as a NuGet package.
 
 **Requirements.** Use the [.NET SDK pinned by this repository](global.json) and the iOS or Android workload for your target. MAUI apps also need the MAUI workload. iOS builds use macOS and Xcode 27.2 with arm64 devices or Apple silicon simulators. Android builds use JDK 17+ and the Android SDK, including API 36 for Gradle. Battery targets iOS 15+ and Android API 28+.
+
+For apps using `ServiceCollection` directly, import `Microsoft.Extensions.DependencyInjection` where you call `AddBindery()` and `BuildServiceProvider()`. `Bindery.Native` supplies the dependency through NuGet.
 
 ## AI coding agents
 

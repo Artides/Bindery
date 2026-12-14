@@ -28,7 +28,7 @@ internal static class BinderyMauiLifecycleExtensions
             .SceneWillConnect((scene, session, options) => BinderyLifecycle.OpenUrlContexts(options.UrlContexts))
             // Delivery is asynchronous, so the handler cannot report "handled" here: MAUI gets false.
             .SceneOpenUrl((scene, contexts) => { BinderyLifecycle.OpenUrlContexts(contexts); return false; }));
-        // MAUI 11 exposes no push events: push stays one line per hook in the app delegate.
+        // MAUI exposes no push events: push stays one line per hook in the app delegate.
 #elif ANDROID
         events.AddAndroid(android => android
             // Cold launch: the intent that started the activity. A recreated activity (rotation, process restore)
