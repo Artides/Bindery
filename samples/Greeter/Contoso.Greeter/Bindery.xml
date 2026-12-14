@@ -9,6 +9,7 @@
   </IOS>
   <Android MinSdk="28">
     <Maven Group="io.noties.markwon" Artifact="core" Version="4.6.2" Repository="MavenCentral" />
+    <PackageMapping Maven="com.atlassian.commonmark:commonmark" Use="maven" />
     <Library Path="native/android/libs/contoso-analytics.aar" />
     <Library Path="native/android/libs/contoso-crypto.jar" />
   </Android>

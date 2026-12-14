@@ -31,9 +31,9 @@ Edit `Bindery.xml` beside the integration `.csproj`. Resolve relative paths from
 
 ### Align Android bindings with the app
 
-After NuGet restore, Bindery resolves the Maven graph through Gradle and checks the integration's Android target in `obj/project.assets.json` for corresponding NuGet bindings, including transitive references. It reuses restored bindings and packages Maven artifacts as needed. When the app and integration share a binding such as AndroidX Annotation, declare it in the integration and align its NuGet version with the app. A binding restored only by the app can duplicate Java classes embedded in the integration package.
+After NuGet restore, Bindery resolves the Maven graph through Gradle and checks the integration's Android target in `obj/project.assets.json` for corresponding NuGet bindings, including transitive references. Gradle makes transitive dependencies available to the Kotlin bridge. Bindery selects directly declared Maven artifacts for redistribution by default. Check which transitives the app needs at runtime and supply them through NuGet or opt in to Maven redistribution.
 
-Use `<PackageMapping Maven="group:artifact" Use="Package.Id" />` in `<Android>` to require a specific restored binding. `Use="Package.Id/version"` requires an exact version, `Use="maven"` selects the Maven artifact, and `Use="ignore"` lets the app supply it separately. Set NuGet versions through package references or central package management.
+Use `<PackageMapping Maven="group:artifact" Use="Package.Id" />` in `<Android>` to require a specific restored binding. `Use="Package.Id/version"` requires an exact version, `Use="maven"` selects the Maven artifact, including for a transitive dependency. `Use="ignore"` suppresses a directly declared Maven artifact when the app supplies it. Set NuGet versions through package references or central package management. When upgrading to 0.3.3, opt in to transitives that were previously bundled and are still needed at runtime. Remove redundant `ignore` entries for app-provided transitives.
 
 ## Package the library
 

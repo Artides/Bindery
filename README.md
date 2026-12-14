@@ -63,6 +63,12 @@ For your own integration, add the local feed to your workspace and reference the
 
 For apps using `ServiceCollection` directly, import `Microsoft.Extensions.DependencyInjection` where you call `AddBindery()` and `BuildServiceProvider()`. `Bindery.Native` supplies the dependency through NuGet.
 
+## Android Maven dependencies
+
+Starting with 0.3.3, Gradle resolves the full Maven graph for Kotlin compilation. Bindery redistributes Maven artifacts selected by a direct `<Maven>` declaration or by `<PackageMapping Maven="group:artifact" Use="maven" />`, subject to binding overrides and `Redistribute`. The app or its NuGet bindings supply any other transitive artifacts required at runtime.
+
+When upgrading, opt in to transitives that your integration previously bundled and that the app still needs. You can remove `Use="ignore"` entries for transitives supplied by the app. See [Android package mappings](docs/documentation.html#android-mapping).
+
 ## AI coding agents
 
 Point a compatible agent at [`skills/bindery/SKILL.md`](skills/bindery/SKILL.md). The skill shows it how to define contracts, implement handlers, configure native dependencies, and build the integration through MSBuild.

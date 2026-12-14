@@ -19,7 +19,7 @@
     <AndroidLinkTool Condition="'$(Configuration)' == 'Release'">r8</AndroidLinkTool>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Contoso.Greeter" Version="0.3.2" />
+    <PackageReference Include="Contoso.Greeter" Version="0.3.3" />
     <!-- Same app code and self-tests as the source-built samples. -->
     <Compile Include="../../Greeter/Shared/*.cs" LinkBase="Shared" />
   </ItemGroup>

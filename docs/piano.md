@@ -15,7 +15,13 @@ Legenda: `[x]` completato e verificato · `[~]` completato con una riserva (vedi
 | M4 — Android (fine dell'MVP) | ✅ Completata, una verifica manuale e un criterio da confrontare col prompt | [m4-esito.md](m4-esito.md) |
 | M5 — Consolidamento | 🚧 **Prossima** | — |
 
-**Punto attuale.** Bindery 0.3.2 usa .NET 10 per la libreria e il motore MSBuild. Il pacchetto `Bindery.Native` dichiara le dipendenze di dependency injection anche per i progetti senza MAUI. Il motore .NET avvia le toolchain native direttamente. Restano le verifiche manuali dei breakpoint Swift/Kotlin, la verifica su dispositivi fisici e i criteri di M5. Il [README](../README.md) descrive il flusso corrente.
+**Punto attuale.** Bindery 0.3.3 usa .NET 10 per la libreria e il motore MSBuild. La build Android redistribuisce gli artefatti Maven diretti e le transitive selezionate con `Use="maven"`. Il pacchetto `Bindery.Native` dichiara le dipendenze di dependency injection anche per i progetti senza MAUI. Il motore .NET avvia le toolchain native direttamente. Restano le verifiche manuali dei breakpoint Swift/Kotlin, la verifica su dispositivi fisici e i criteri di M5. Il [README](../README.md) descrive il flusso corrente.
+
+## Dopo l'MVP — redistribuzione Maven (versione 0.3.3)
+
+- [x] Suite con 115 test, inclusa la selezione degli artefatti Maven diretti e transitivi.
+- [x] Pack di `Bindery.Native` e `Contoso.Greeter`. Il pacchetto Greeter contiene Markwon e CommonMark e usa il binding NuGet per AndroidX Annotation.
+- [x] Build Android Release di Greeter Consumer con R8 dal feed locale.
 
 ## Dopo l'MVP — compatibilità .NET 10 (versione 0.3.1)
 

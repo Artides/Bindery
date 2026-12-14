@@ -25,9 +25,8 @@ internal static class AndroidDependencies
             var map = MicrosoftPackages();
             foreach (var artifact in artifacts)
             {
-                if (IsProvided(artifact, config, restored, map)) continue;
-                bool pack = config.Android.Dependencies.All(d => $"{d.Group}:{d.Artifact}" != artifact.Id || d.Redistribute);
-                libraries.Add((artifact.Path, pack));
+                if (Redistribution(artifact, config, restored, map) is bool pack)
+                    libraries.Add((artifact.Path, pack));
             }
         }
 
@@ -38,21 +37,23 @@ internal static class AndroidDependencies
         writer.Write(Path.Combine(output, "android-external.txt"), string.Join('\n', libraries.Where(l => !l.Pack).Select(l => l.Path).Distinct()));
     }
 
-    internal static bool IsProvided(MavenArtifact artifact, BinderyConfig config, IReadOnlyDictionary<string, string> restored,
+    /// <summary>Returns null for omitted artifacts, or the Pack flag for selected artifacts.</summary>
+    internal static bool? Redistribution(MavenArtifact artifact, BinderyConfig config, IReadOnlyDictionary<string, string> restored,
         IReadOnlyDictionary<string, string> map)
     {
+        var direct = config.Android.Dependencies.Find(d => $"{d.Group}:{d.Artifact}" == artifact.Id);
         if (config.Android.PackageMappings.TryGetValue(artifact.Id, out string? mapping))
         {
-            if (mapping.Equals("ignore", StringComparison.OrdinalIgnoreCase)) return true;
-            if (mapping.Equals("maven", StringComparison.OrdinalIgnoreCase)) return false;
+            if (mapping.Equals("ignore", StringComparison.OrdinalIgnoreCase)) return null;
+            if (mapping.Equals("maven", StringComparison.OrdinalIgnoreCase)) return direct?.Redistribute ?? true;
             var parts = mapping.Split('/', 2);
             if (!restored.TryGetValue(parts[0], out var version) ||
                 (parts.Length == 2 && !string.Equals(parts[1], version, StringComparison.OrdinalIgnoreCase)))
                 throw new InvalidDataException($"{artifact.Id} requires NuGet {mapping}. Add that PackageReference for Android and build again.");
-            return true;
+            return null;
         }
-        // Kotlin's jdk7/jdk8 Maven shims are folded into stdlib by current Kotlin tooling.
-        return map.TryGetValue(artifact.Id, out var packageId) && restored.ContainsKey(packageId);
+        if (map.TryGetValue(artifact.Id, out var packageId) && restored.ContainsKey(packageId)) return null;
+        return direct?.Redistribute;
     }
 
     internal static Dictionary<string, string> RestoredPackages(string assetsFile, string framework)

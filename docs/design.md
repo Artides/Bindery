@@ -466,14 +466,14 @@ Per flag del linker e framework deboli usare `User.xcconfig`. Entitlement e chia
 | Tipo | Gestione |
 | --- | --- |
 | AAR e JAR locali | Usati dal percorso dichiarato e distribuiti in base a `Redistribute`. Dichiarare separatamente eventuali dipendenze dei binari locali. |
-| Maven Central, Google Maven | Gradle risolve gli artefatti diretti e transitivi. L’Engine confronta la mappa Maven–NuGet con il target Android in `project.assets.json` e passa al workload gli artefatti mancanti come `AndroidLibrary` con `Bind="false"`. |
+| Maven Central, Google Maven | Gradle risolve gli artefatti diretti e transitivi. L’Engine confronta la mappa Maven–NuGet con il target Android in `project.assets.json` e passa al workload gli artefatti selezionati come `AndroidLibrary` con `Bind="false"`. Dalla 0.3.3 la redistribuzione include per impostazione predefinita le dipendenze dichiarate con `Maven`. Per incorporare una transitiva serve un mapping `Use="maven"`. |
 | Repository Maven privati | Dichiarati in `Bindery.xml`. Gradle gestisce il download e le credenziali tramite le proprietà dell’utente. |
 
 Per usare un’API C# di un binding Android, aggiungere il relativo NuGet al progetto di integrazione. `PackageMapping` può richiedere un binding già ripristinato, facoltativamente con versione esatta, forzare l’artefatto Maven (`maven`) o escluderlo (`ignore`). La versione NuGet si configura nel `PackageReference` o in `Directory.Packages.props`.
 
 ### 6.5 Conflitti e coesistenza
 
-- **Dipendenze condivise con l’app.** Ripristinare il binding anche nel progetto di integrazione, con una versione allineata al grafo dell’app MAUI. Se il binding è aggiunto solo all’app dopo il pack, il pacchetto di integrazione può già contenere le stesse classi Java.
+- **Dipendenze condivise con l’app.** Ripristinare il binding anche nel progetto di integrazione, con una versione allineata al grafo dell’app MAUI. Una dipendenza transitiva fornita solo dall’app può restare implicita. Se un artefatto è selezionato per la redistribuzione e viene anche fornito da un binding dell’app, le classi Java possono risultare duplicate.
 - **Più pacchetti Bindery nella stessa app.** Il core arriva solo da `Bindery` e NuGet ne risolve una versione. Ogni modulo dichiara la versione di ABI e il core rifiuta quelle incompatibili. I moduli Swift hanno nomi univoci. Il codice Kotlin generato usa il livello di API Kotlin più basso supportato, quindi funziona con la stdlib più recente scelta da NuGet.
 - **Lo stesso SDK portato da due pacchetti.** Un pacchetto condiviso può fornire l’SDK a entrambi. Il controllo dedicato di coesistenza resta un criterio di M5.
 

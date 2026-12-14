@@ -65,7 +65,7 @@ public sealed class BinderyConfig
         [XmlElement("Maven")] public List<MavenDependency> Dependencies { get; set; } = [];
         [XmlElement("Library")] public List<LocalLibrary> Libraries { get; set; } = [];
         [XmlElement("Repository")] public List<MavenRepository> Repositories { get; set; } = [];
-        /// <summary>Manual overrides: Maven coordinate (group:artifact) → NuGet package id[/version], or "ignore".</summary>
+        /// <summary>Manual overrides: Maven coordinate (group:artifact) → NuGet package id[/version], "maven", or "ignore".</summary>
         [XmlIgnore] public Dictionary<string, string> PackageMappings { get; set; } = [];
         [JsonIgnore, XmlElement("PackageMapping")]
         public PackageMapping[]? MappingElements

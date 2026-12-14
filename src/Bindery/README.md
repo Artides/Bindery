@@ -14,6 +14,10 @@ Define your service interface, configure the integration in `Bindery.xml`, and b
 
 Bindery supports synchronous calls, async methods, cancellable streams, and calls from native code back into .NET. You can declare Swift packages, XCFrameworks, Maven artifacts, and local AAR or JAR files in `Bindery.xml`.
 
+## Android Maven dependencies
+
+Bindery redistributes directly declared Maven artifacts by default. To bundle a transitive artifact, select it with `<PackageMapping Maven="group:artifact" Use="maven" />`. The app or its NuGet bindings supply the other transitives required at runtime.
+
 ## Build requirements
 
 - .NET 10 SDK and the .NET workload for your target platform.

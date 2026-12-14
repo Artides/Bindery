@@ -87,7 +87,7 @@ dotnet workload install maui</code></pre>
 </section><section class="doc-section" id="install" aria-labelledby="heading-install">
   <h2 id="heading-install">Install Bindery <a class="permalink" href="#install" aria-label="Link to Install Bindery">#</a></h2>
   
-<p>This checkout uses Bindery <code>0.3.2</code>. Build a local NuGet feed from the repository root before restoring the samples when the feed lacks this version.</p>
+<p>This checkout uses Bindery <code>0.3.3</code>. Build a local NuGet feed from the repository root before restoring the samples when the feed lacks this version.</p>
 <div class="codebox">
   <div class="codebar"><span>sh</span></div>
   <pre tabindex="0" aria-label="sh"><code data-language="sh">git clone https://github.com/Artides/Bindery.git
@@ -104,7 +104,7 @@ cd Bindery
 <p>From an existing integration library directory, add a direct package reference. Use your solution’s versioning conventions if it uses central package management. The tutorial below includes this reference in the complete project file.</p>
 <div class="codebox">
   <div class="codebar"><span>Integration project</span></div>
-  <pre tabindex="0" aria-label="Install Bindery"><code data-language="sh">dotnet add package Bindery.Native --version 0.3.2</code></pre>
+  <pre tabindex="0" aria-label="Install Bindery"><code data-language="sh">dotnet add package Bindery.Native --version 0.3.3</code></pre>
 </div>
   <nav class="step-nav" aria-label="Adjacent sections for Install Bindery"><a href="#requirements">← Requirements</a><a href="#first-integration">Build the Battery integration →</a></nav>
 </section><section class="doc-section" id="first-integration" aria-labelledby="heading-first-integration">
@@ -134,7 +134,7 @@ cd Acme.Device</code></pre>
     &lt;IsAotCompatible&gt;true&lt;/IsAotCompatible&gt;
   &lt;/PropertyGroup&gt;
   &lt;ItemGroup&gt;
-    &lt;PackageReference Include=&quot;Bindery.Native&quot; Version=&quot;0.3.2&quot; /&gt;
+    &lt;PackageReference Include=&quot;Bindery.Native&quot; Version=&quot;0.3.3&quot; /&gt;
   &lt;/ItemGroup&gt;
 &lt;/Project&gt;</code></pre>
 </div>
@@ -496,10 +496,12 @@ builder.Services.AddBindery(host).AddAcmeDevice();</code></pre>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Reference table"><table><thead><tr><th scope="col">Element</th><th scope="col">Options</th></tr></thead><tbody><tr><td>Module</td><td>Optional <code>Name</code> and <code>Prefix</code> are derived from the package ID by default.</td></tr><tr><td>IOS</td><td><code>MinimumVersion</code> defaults to <code>15.0</code>. The sample uses the default <code>Linkage="dynamic"</code>. A dynamic bridge can link static vendor XCFrameworks.</td></tr><tr><td>XCFramework</td><td>Set <code>Path</code>. The build checks slices, linkage, and privacy manifests. The app supplies dynamic frameworks marked <code>Redistribute="false"</code>. Packing a static framework with that setting fails because its code links into the module.</td></tr><tr><td>SwiftPackage</td><td>Set <code>Url</code>, minimum <code>Version</code>, and one or more <code>Product Name="…"</code> elements. Xcode resolves the products.</td></tr><tr><td>Android</td><td><code>MinSdk</code> defaults to <code>28</code>. Set the .NET target’s supported OS version to match the requirements of your app and its native dependencies.</td></tr><tr><td>Maven</td><td>Set <code>Group</code>, <code>Artifact</code>, and <code>Version</code>. Use <code>Repository</code> to select <code>Google</code>, <code>MavenCentral</code>, or a named repository. Gradle resolves transitives. The redistribution flag applies to the declared artifact.</td></tr><tr><td>Library</td><td>Set <code>Path</code> to a local AAR or JAR. Declare its dependencies separately. The consuming app supplies files marked <code>Redistribute="false"</code>.</td></tr><tr><td>Repository</td><td>Set <code>Name</code> and an absolute <code>Url</code>. <code>Authenticated</code> defaults to <code>false</code>. With authentication enabled, put <code>vendorUsername</code> and <code>vendorPassword</code> in your user Gradle properties for a repository named <code>vendor</code>.</td></tr><tr><td>PackageMapping</td><td>Set <code>Maven="group:artifact"</code> and <code>Use</code> to a restored NuGet ID, an exact <code>ID/version</code>, <code>maven</code> to force the Maven artifact, or <code>ignore</code> when the app supplies it separately.</td></tr></tbody></table></div>
 <p><code>Redistribute</code> defaults to <code>true</code> for <code>XCFramework</code>, <code>Maven</code>, and <code>Library</code>. Dynamic vendor XCFrameworks marked for redistribution travel in the native resource sidecar. Static vendor frameworks link into the bridge.</p>
 <h3 id="android-mapping">Align Android bindings <a class="permalink" href="#android-mapping" aria-label="Link to Align Android bindings">#</a></h3>
-<p>After NuGet restore, Gradle resolves the Maven graph. Bindery checks the integration project’s Android target in <code>obj/project.assets.json</code> for corresponding restored NuGet bindings. Other Maven artifacts are passed to the workload as native Android libraries and can be called from Kotlin.</p>
-<p>To share a binding with the app or use its C# APIs, add the NuGet reference in the integration and align versions with the app. A binding restored only by the app can duplicate Java classes already embedded in the packaged integration. Repack with the shared binding restored in the integration. Greeter demonstrates Markwon and an explicit AndroidX Annotation binding reference.</p>
+<p>After NuGet restore, Gradle resolves the Maven graph. Bindery checks the integration project’s Android target in <code>obj/project.assets.json</code> for corresponding restored NuGet bindings. Gradle makes transitive dependencies available to the Kotlin compiler. Bindery selects directly declared Maven artifacts by default and selects transitive artifacts only when you add a <code>Use="maven"</code> mapping. <code>Redistribute="false"</code> keeps a declared artifact out of the integration package.</p>
+<p>To share a binding with the app or use its C# APIs, add the NuGet reference in the integration and align versions with the app. A binding restored only by the app can duplicate Java classes already embedded in the packaged integration. Repack with the shared binding restored in the integration. Greeter declares Markwon, opts in to its CommonMark transitive artifact, and references the AndroidX Annotation NuGet binding.</p>
 <h3 id="source-control">Source control <a class="permalink" href="#source-control" aria-label="Link to Source control">#</a></h3>
 <p>Commit contracts, <code>Bindery.xml</code>, handlers, generated Xcode and Gradle project files, Gradle wrapper JAR and properties, and SwiftPM’s <code>Package.resolved</code> when present. Put custom Xcode settings in <code>User.xcconfig</code>. Keep your edits to <code>PrivacyInfo.xcprivacy</code>, <code>AndroidManifest.xml</code>, and <code>consumer-rules.pro</code> in source control. Ignore <code>obj/</code>, generated native source directories, and extracted cores under <code>.bindery/</code>.</p>
+<h3 id="migration-033">Upgrade Android projects to 0.3.3</h3>
+<p>Review the transitives your integration previously bundled. Add <code>Use="maven"</code> for each one the package still needs to supply. You can remove <code>Use="ignore"</code> for transitives supplied by the app. Keep explicit NuGet mappings where the integration requires a specific restored binding.</p>
 <h3 id="migration">Migrate from legacy configuration <a class="permalink" href="#migration" aria-label="Link to Migrate from legacy configuration">#</a></h3>
 <p>When <code>Bindery.xml</code> is missing, the first build imports <code>bindery.json</code>, including module and platform settings, and converts paths formerly relative to the native project directories. Review and commit the XML. It takes precedence on subsequent builds. Move binding references you still need into explicit <code>PackageReference</code> items, then remove the old <code>Bindery.Dependencies.props</code> import and file. Older <code>gradlew</code> and <code>gradlew.bat</code> scripts are optional if your own workflows do not call them.</p>
 
