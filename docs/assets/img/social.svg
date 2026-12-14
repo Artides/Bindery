@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <radialGradient id="light" cx="85%" cy="35%" r="80%"><stop stop-color="#213a31"/><stop offset="1" stop-color="#101714"/></radialGradient>
+    <pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M36 0H0V36" fill="none" stroke="#294038"/></pattern>
+  </defs>
+  <rect width="1200" height="630" fill="url(#light)"/><rect width="1200" height="630" fill="url(#grid)" opacity=".5"/>
+  <g fill="none" stroke-linecap="round" stroke-width="4">
+    <path d="M818 145h35c106 0 106 302 238 302h109" stroke="#ffad8b"/>
+    <path d="M818 447h35c106 0 106-302 238-302h109" stroke="#213a31" stroke-width="16"/>
+    <path d="M818 447h35c106 0 106-302 238-302h109" stroke="#c5affe"/>
+  </g>
+  <rect x="73" y="73" width="53" height="53" rx="12" fill="#172b25" stroke="#487465"/>
+  <g fill="none" stroke="#7ee5ba" stroke-width="3" stroke-linecap="round"><path d="M82 88h7c12 0 12 22 22 22h7"/><path d="M82 110h7c12 0 12-22 22-22h7" stroke="#172b25" stroke-width="8"/><path d="M82 110h7c12 0 12-22 22-22h7"/></g>
+  <g font-family="Helvetica, sans-serif">
+    <text x="146" y="114" fill="#ecf2e9" font-size="38" font-weight="bold">Bindery</text>
+    <text x="73" y="286" fill="#ecf2e9" font-size="95" font-weight="bold" letter-spacing="-5">Native APIs.</text>
+    <text x="73" y="389" fill="#7ee5ba" font-size="95" font-weight="bold" letter-spacing="-5">One C# contract.</text>
+    <text x="77" y="474" fill="#c0cec5" font-size="33">Swift and Kotlin interoperability for .NET</text>
+  </g>
+</svg>

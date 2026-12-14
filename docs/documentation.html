@@ -1,0 +1,596 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Bindery Documentation | .NET Native Interoperability</title>
+  <meta name="description" content="Build a .NET iOS and Android integration using C# contracts, Swift and Kotlin handlers, Bindery.xml, and MSBuild.">
+  <link rel="canonical" href="https://artides.github.io/Bindery/documentation.html">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Bindery">
+  <meta property="og:title" content="Bindery Documentation | .NET Native Interoperability">
+  <meta property="og:description" content="Build a .NET iOS and Android integration using C# contracts, Swift and Kotlin handlers, Bindery.xml, and MSBuild.">
+  <meta property="og:url" content="https://artides.github.io/Bindery/documentation.html">
+  <meta property="og:image" content="https://artides.github.io/Bindery/assets/img/social.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Bindery. Native APIs. One C# contract.">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "name": "Bindery Documentation | .NET Native Interoperability", "url": "https://artides.github.io/Bindery/documentation.html", "description": "Build a .NET iOS and Android integration using C# contracts, Swift and Kotlin handlers, Bindery.xml, and MSBuild.", "inLanguage": "en"}</script>
+  <link rel="icon" href="assets/img/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/css/style.css">
+  <script defer src="assets/js/main.js"></script>
+</head>
+<body class="guide">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="index.html"><img src="assets/img/mark.svg" width="36" height="36" alt="">Bindery</a>
+    <nav class="site-nav" aria-label="Main navigation">
+      <a href="index.html#workflow">How it works</a>
+      <a href="documentation.html" aria-current="page">Documentation</a>
+      <a href="index.html#examples">Examples</a>
+      <a href="index.html#ai-skill">AI Skill</a>
+    </nav>
+    <div class="header-actions">
+      <a href="https://github.com/Artides/Bindery" class='github-link'>GitHub ↗</a>
+      <a href="documentation.html#first-integration" class='button'>Get Started</a>
+    </div>
+  </div>
+</header>
+
+<div class="wrap docs-layout">
+  <aside class="docs-sidebar">
+    <details class="docs-menu" open>
+      <summary>Documentation contents</summary>
+      <div class="doc-index">
+        <div class="section-filter" hidden>
+          <label for="section-search">Filter sections</label>
+          <input type="search" id="section-search" placeholder="Try “Maven” or “streams”" autocomplete="off" aria-controls="doc-links">
+          <p role="status" id="filter-status"></p>
+        </div>
+        <nav aria-label="Documentation sections"><ul id="doc-links"><li><a href="#overview">What is Bindery?</a></li><li><a href="#requirements">Requirements</a></li><li><a href="#install">Install Bindery</a></li><li><a href="#first-integration">Build the Battery integration</a></li><li><a href="#concepts">Core concepts</a></li><li><a href="#configuration">Configure native dependencies</a></li><li><a href="#advanced">Build for reuse</a></li><li><a href="#troubleshooting">Debug and troubleshoot</a></li><li><a href="#agents">Use the Bindery skill</a></li><li><a href="#samples">Samples and reference</a></li></ul></nav>
+      </div>
+    </details>
+  </aside>
+  <main id="main" tabindex="-1" class="doc-main">
+    <header class="doc-heading">
+      <p class="eyebrow">Bindery / Developer guide</p>
+      <h1>Documentation</h1>
+      <p class="lede">Build your first native integration with Battery, then use the reference to configure and ship your own.</p>
+      <div class="actions"><a href="#first-integration" class='button'>Start the Battery tutorial →</a><a href="#requirements">Toolchain and installation</a></div>
+    </header>
+    <section class="doc-section" id="overview" aria-labelledby="heading-overview">
+  <h2 id="heading-overview">What is Bindery? <a class="permalink" href="#overview" aria-label="Link to What is Bindery?">#</a></h2>
+  
+<p>Bindery is a contract-first interoperability framework for .NET mobile. When a Swift or Kotlin SDK has no suitable .NET bindings, define the operations you need in C#, build the integration, implement the handlers, and call the generated proxy through the interface.</p>
+<p>The build generates C# proxies, native models and dispatchers, and the Xcode and Gradle projects. You own the contract, handler implementations, SDK configuration, and app wiring.</p>
+<p>Use it to wrap a native SDK, expose platform APIs, or share an integration across apps. An existing maintained .NET binding or a MAUI API may already cover your needs. Bindery exposes the service surface you describe using its supported types.</p>
+<p><a href="index.html#workflow">See the generation workflow →</a></p>
+  <nav class="step-nav" aria-label="Adjacent sections for What is Bindery?"><span></span><a href="#requirements">Requirements →</a></nav>
+</section><section class="doc-section" id="requirements" aria-labelledby="heading-requirements">
+  <h2 id="heading-requirements">Requirements <a class="permalink" href="#requirements" aria-label="Link to Requirements">#</a></h2>
+  
+<ul>
+  <li><strong>.NET.</strong> Use the SDK pinned by <a href="https://github.com/Artides/Bindery/blob/main/global.json">global.json</a> (11.0.100 in this checkout). Install the workloads for each target you build. The Battery app also uses the MAUI workload.</li>
+  <li><strong>iOS.</strong> Build on macOS with Xcode 27.2 for this SDK. The generated bridge targets arm64 devices and Apple silicon simulators. Battery targets iOS 15 or later.</li>
+  <li><strong>Android.</strong> Install JDK 17+ and the Android SDK, including API 36 for Gradle. Battery targets API 28 or later. Set <code>AndroidSdkDirectory</code> and <code>JavaSdkDirectory</code> if automatic discovery needs help.</li>
+</ul>
+<div class="codebox">
+  <div class="codebar"><span>sh</span></div>
+  <pre tabindex="0" aria-label="sh"><code data-language="sh">dotnet workload install ios android
+dotnet workload install maui</code></pre>
+</div>
+<p>Install only the workloads required by your projects. For a single-platform integration and app, keep just that mobile target in their project files. Bindery starts the pinned Gradle wrapper through the JDK, using the wrapper JAR and properties to bootstrap Gradle.</p>
+  <nav class="step-nav" aria-label="Adjacent sections for Requirements"><a href="#overview">← What is Bindery?</a><a href="#install">Install Bindery →</a></nav>
+</section><section class="doc-section" id="install" aria-labelledby="heading-install">
+  <h2 id="heading-install">Install Bindery <a class="permalink" href="#install" aria-label="Link to Install Bindery">#</a></h2>
+  
+<p>This checkout uses Bindery <code>0.3.0</code>. Build a local NuGet feed from the repository root before restoring the samples when the feed lacks this version.</p>
+<div class="codebox">
+  <div class="codebar"><span>sh</span></div>
+  <pre tabindex="0" aria-label="sh"><code data-language="sh">git clone https://github.com/Artides/Bindery.git
+cd Bindery
+./samples/PackageConsumer/pack.sh</code></pre>
+</div>
+<p>The script packs Bindery and Greeter into <code>artifacts/packages</code>. It builds the mobile targets, so use the iOS and Android toolchains above. The samples already reference the feed through <a href="https://github.com/Artides/Bindery/blob/main/samples/nuget.config">samples/nuget.config</a>.</p>
+<p>For a separate app workspace, copy the absolute feed path into the command below and run it from your workspace root. Create <code>nuget.config</code> with <code>dotnet new nugetconfig</code> if your workspace needs one. If your workspace uses package source mapping, map <code>Bindery</code> to the local source and keep the feeds for your other dependencies.</p>
+<div class="codebox">
+  <div class="codebar"><span>sh</span></div>
+  <pre tabindex="0" aria-label="sh"><code data-language="sh">dotnet nuget add source &quot;/absolute/path/to/Bindery/artifacts/packages&quot; \
+  --name bindery-local --configfile nuget.config</code></pre>
+</div>
+<p>From an existing integration library directory, add a direct package reference. Use your solution’s versioning conventions if it uses central package management. The tutorial below includes this reference in the complete project file.</p>
+<div class="codebox">
+  <div class="codebar"><span>Integration project</span></div>
+  <pre tabindex="0" aria-label="Install Bindery"><code data-language="sh">dotnet add package Bindery --version 0.3.0</code></pre>
+</div>
+  <nav class="step-nav" aria-label="Adjacent sections for Install Bindery"><a href="#requirements">← Requirements</a><a href="#first-integration">Build the Battery integration →</a></nav>
+</section><section class="doc-section" id="first-integration" aria-labelledby="heading-first-integration">
+  <h2 id="heading-first-integration">Build the Battery integration <a class="permalink" href="#first-integration" aria-label="Link to Build the Battery integration">#</a></h2>
+  
+<p>Battery exposes the current level and charge status, a stream of updates, and a native dialog. After preparing the <a href="#requirements">toolchain</a> and <a href="#install">local feed</a>, follow the walkthrough in a separate workspace or build the <a href="https://github.com/Artides/Bindery/tree/main/samples/Battery">complete sample</a> directly.</p>
+
+<h3 id="create-library">1. Create the integration library <a class="permalink" href="#create-library" aria-label="Link to 1. Create the integration library">#</a></h3>
+<div class="codebox">
+  <div class="codebar"><span>sh</span></div>
+  <pre tabindex="0" aria-label="sh"><code data-language="sh">dotnet new classlib -n Acme.Device -f net11.0
+cd Acme.Device</code></pre>
+</div>
+<p>Replace <code>Acme.Device.csproj</code> with the project below. Keep the plain <code>net11.0</code> target if shared .NET projects need to reference the contracts.</p>
+<h3 id="add-package">2. Add the package reference <a class="permalink" href="#add-package" aria-label="Link to 2. Add the package reference">#</a></h3>
+<p>The direct <code>Bindery</code> reference activates its MSBuild targets. The version below matches the local feed from <a href="#install">installation</a>.</p>
+<div class="codebox">
+  <div class="codebar"><span>Acme.Device.csproj</span></div>
+  <pre tabindex="0" aria-label="Acme.Device.csproj"><code data-language="xml">&lt;Project Sdk=&quot;Microsoft.NET.Sdk&quot;&gt;
+  &lt;PropertyGroup&gt;
+    &lt;TargetFrameworks&gt;net11.0;net11.0-ios;net11.0-android&lt;/TargetFrameworks&gt;
+    &lt;SupportedOSPlatformVersion Condition=&quot;$([MSBuild]::GetTargetPlatformIdentifier(&#x27;$(TargetFramework)&#x27;)) == &#x27;ios&#x27;&quot;&gt;15.0&lt;/SupportedOSPlatformVersion&gt;
+    &lt;SupportedOSPlatformVersion Condition=&quot;$([MSBuild]::GetTargetPlatformIdentifier(&#x27;$(TargetFramework)&#x27;)) == &#x27;android&#x27;&quot;&gt;28&lt;/SupportedOSPlatformVersion&gt;
+    &lt;PackageId&gt;Acme.Device&lt;/PackageId&gt;
+    &lt;ImplicitUsings&gt;enable&lt;/ImplicitUsings&gt;
+    &lt;Nullable&gt;enable&lt;/Nullable&gt;
+    &lt;IsAotCompatible&gt;true&lt;/IsAotCompatible&gt;
+  &lt;/PropertyGroup&gt;
+  &lt;ItemGroup&gt;
+    &lt;PackageReference Include=&quot;Bindery&quot; Version=&quot;0.3.0&quot; /&gt;
+  &lt;/ItemGroup&gt;
+&lt;/Project&gt;</code></pre>
+</div>
+
+<h3 id="battery-contract">3. Define the C# contract <a class="permalink" href="#battery-contract" aria-label="Link to 3. Define the C# contract">#</a></h3>
+<p>Create <code>Contracts/BatteryContracts.cs</code> in the library. You can remove the default <code>Class1.cs</code>.</p>
+<div class="codebox">
+  <div class="codebar"><span>BatteryContracts.cs</span></div>
+  <pre tabindex="0" aria-label="BatteryContracts.cs"><code data-language="csharp">using Bindery;
+
+namespace Acme.Device;
+
+[NativeService(&quot;battery&quot;)]
+public interface IBatteryService
+{
+    Task&lt;BatteryState&gt; GetStateAsync(CancellationToken cancellationToken = default);
+
+    // A stream: native code pushes a value every intervalMs until the caller stops.
+    IAsyncEnumerable&lt;BatteryState&gt; WatchAsync(int intervalMs, CancellationToken cancellationToken);
+
+    // Runs on the main thread: it shows a dialog.
+    [MainThread]
+    Task&lt;bool&gt; ConfirmAsync(string title, string message);
+}
+
+public enum ChargeStatus { Unknown, Charging, Discharging, Full }
+
+public sealed record BatteryState(double Level, ChargeStatus Status, DateTime ReadAt);</code></pre>
+</div>
+
+<h3 id="first-build">4. Run the first build <a class="permalink" href="#first-build" aria-label="Link to 4. Run the first build">#</a></h3>
+<p>Build the project to create <code>Bindery.xml</code>, both native projects, and initial handler files. To generate and build only one platform, choose its target explicitly.</p>
+<div class="codebox">
+  <div class="codebar"><span>sh</span></div>
+  <pre tabindex="0" aria-label="sh"><code data-language="sh">dotnet build
+
+# Or choose one target:
+dotnet build -f net11.0-ios
+dotnet build -f net11.0-android</code></pre>
+</div>
+
+<h3 id="generated-files">5. Find the generated files <a class="permalink" href="#generated-files" aria-label="Link to 5. Find the generated files">#</a></h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Reference table"><table><thead><tr><th scope="col">Location</th><th scope="col">Purpose</th></tr></thead><tbody><tr><td><code>obj/…/bindery/</code></td><td>Generated C# proxies and module registration.</td></tr><tr><td><code>native/apple/AcmeDevice.xcodeproj</code></td><td>Generated Xcode project. Open it for native editing and navigation.</td></tr><tr><td><code>native/android/</code></td><td>Generated Gradle project. Open it with Android Studio.</td></tr><tr><td><code>native/apple/Generated/</code> and Android’s <code>generated/</code> source directory</td><td>Generated native protocols, models, and dispatchers.</td></tr><tr><td><code>native/apple/Handlers/</code> and <code>native/android/bridge/src/main/kotlin/handlers/</code></td><td>Your handler implementations. Bindery creates missing stubs and preserves existing files.</td></tr></tbody></table></div>
+
+<h3 id="swift-handler">6. Implement the Swift handler <a class="permalink" href="#swift-handler" aria-label="Link to 6. Implement the Swift handler">#</a></h3>
+<p>Replace the scaffolded file at <code>native/apple/Handlers/BatteryService.swift</code> with the complete sample below. It uses UIKit to read battery state on the main actor and stops the producer when the stream terminates.</p>
+<div class="codebox">
+  <div class="codebar"><span>BatteryService.swift</span></div>
+  <pre tabindex="0" aria-label="BatteryService.swift"><code data-language="swift">import Foundation
+import UIKit
+import BinderyCore
+
+final class BatteryService: BatteryServiceProtocol {
+    private let context: BinderyContext
+
+    init(context: BinderyContext) {
+        self.context = context
+    }
+
+    func getState() async throws -&gt; BatteryState {
+        await MainActor.run { Self.read() }
+    }
+
+    func watch(intervalMs: Int32) -&gt; AsyncThrowingStream&lt;BatteryState, Error&gt; {
+        AsyncThrowingStream { continuation in
+            let producer = Task {
+                while !Task.isCancelled {
+                    continuation.yield(await MainActor.run { Self.read() })
+                    do {
+                        try await Task.sleep(nanoseconds: UInt64(max(1, intervalMs)) * 1_000_000)
+                    } catch {
+                        break
+                    }
+                }
+                continuation.finish()
+            }
+            // The .NET caller stopped (break, cancellation): stop producing.
+            continuation.onTermination = { _ in producer.cancel() }
+        }
+    }
+
+    @MainActor func confirm(title: String, message: String) async throws -&gt; Bool {
+        guard let top = context.topViewController else {
+            throw BinderyError(code: &quot;noWindow&quot;, message: &quot;No window to present from&quot;)
+        }
+        return await withCheckedContinuation { done in
+            let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: &quot;OK&quot;, style: .default) { _ in done.resume(returning: true) })
+            alert.addAction(UIAlertAction(title: &quot;Annulla&quot;, style: .cancel) { _ in done.resume(returning: false) })
+            top.present(alert, animated: true)
+        }
+    }
+
+    @MainActor private static func read() -&gt; BatteryState {
+        let device = UIDevice.current
+        device.isBatteryMonitoringEnabled = true
+        let status: ChargeStatus = switch device.batteryState {
+        case .charging: .charging
+        case .unplugged: .discharging
+        case .full: .full
+        default: .unknown
+        }
+        return BatteryState(level: Double(device.batteryLevel), status: status, readAt: Date())
+    }
+}</code></pre>
+</div>
+
+<h3 id="kotlin-handler">7. Implement the Kotlin handler <a class="permalink" href="#kotlin-handler" aria-label="Link to 7. Implement the Kotlin handler">#</a></h3>
+<p>Replace the scaffolded file at <code>native/android/bridge/src/main/kotlin/handlers/BatteryService.kt</code>. The sample reads Android’s battery intent, emits a cancellable <code>Flow</code>, and uses the foreground activity for confirmation.</p>
+<div class="codebox">
+  <div class="codebar"><span>BatteryService.kt</span></div>
+  <pre tabindex="0" aria-label="BatteryService.kt"><code data-language="kotlin">package dev.bindery.generated.acmedevice
+
+import android.app.AlertDialog
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
+import dev.bindery.core.BinderyContext
+import dev.bindery.core.BinderyError
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.suspendCancellableCoroutine
+import java.time.Instant
+import kotlin.coroutines.resume
+
+class BatteryService(private val context: BinderyContext) : BatteryServiceProtocol {
+    override suspend fun getState(): BatteryState = read()
+
+    // The flow is cancelled when the .NET caller stops: delay() then throws and the loop ends.
+    override fun watch(intervalMs: Int): Flow&lt;BatteryState&gt; = flow {
+        while (true) {
+            emit(read())
+            delay(intervalMs.coerceAtLeast(1).toLong())
+        }
+    }
+
+    override suspend fun confirm(title: String, message: String): Boolean {
+        val activity = context.currentActivity
+            ?: throw BinderyError(&quot;noActivity&quot;, &quot;No foreground activity&quot;)
+        return suspendCancellableCoroutine { done -&gt;
+            AlertDialog.Builder(activity).setTitle(title).setMessage(message)
+                .setPositiveButton(&quot;OK&quot;) { _, _ -&gt; done.resume(true) }
+                .setNegativeButton(&quot;Annulla&quot;) { _, _ -&gt; done.resume(false) }
+                .setOnCancelListener { done.resume(false) }
+                .show()
+        }
+    }
+
+    private fun read(): BatteryState {
+        val battery = context.applicationContext.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val level = battery?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val scale = battery?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
+        val status = when (battery?.getIntExtra(BatteryManager.EXTRA_STATUS, -1)) {
+            BatteryManager.BATTERY_STATUS_CHARGING -&gt; ChargeStatus.Charging
+            BatteryManager.BATTERY_STATUS_DISCHARGING,
+            BatteryManager.BATTERY_STATUS_NOT_CHARGING -&gt; ChargeStatus.Discharging
+            BatteryManager.BATTERY_STATUS_FULL -&gt; ChargeStatus.Full
+            else -&gt; ChargeStatus.Unknown
+        }
+        return BatteryState(level = if (level &lt; 0 || scale &lt;= 0) -1.0 else level.toDouble() / scale, status = status, readAt = Instant.now())
+    }
+}</code></pre>
+</div>
+
+<h3 id="register">8. Register the services in MAUI <a class="permalink" href="#register" aria-label="Link to 8. Register the services in MAUI">#</a></h3>
+<p>Use an existing .NET MAUI app in the same workspace. From the workspace root, add the project reference, replacing the app path with yours.</p>
+<div class="codebox">
+  <div class="codebar"><span>sh</span></div>
+  <pre tabindex="0" aria-label="sh"><code data-language="sh">dotnet add MyApp/MyApp.csproj reference Acme.Device/Acme.Device.csproj</code></pre>
+</div>
+<p>Below is Battery’s full registration and app entry setup. In your existing app, add <code>using Acme.Device;</code> and the registrations inside <code>CreateMauiApp</code>. Keep your own app class and navigate to the injected <code>BatteryPage</code> through your app’s navigation.</p>
+<div class="codebox">
+  <div class="codebar"><span>MauiProgram.cs</span></div>
+  <pre tabindex="0" aria-label="MauiProgram.cs"><code data-language="csharp">using Bindery;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Acme.Device.MauiApp;
+
+public static class MauiProgram
+{
+    public static Microsoft.Maui.Hosting.MauiApp CreateMauiApp()
+    {
+        var builder = Microsoft.Maui.Hosting.MauiApp.CreateBuilder();
+        builder.UseMauiApp&lt;App&gt;().UseBinderyLifecycle();
+        builder.Services.AddBindery().AddAcmeDevice();
+        builder.Services.AddTransient&lt;BatteryPage&gt;();
+        return builder.Build();
+    }
+}
+
+public sealed class App(BatteryPage page) : Application
+{
+    protected override Window CreateWindow(IActivationState? activationState) =&gt; new(page);
+}</code></pre>
+</div>
+
+<h3 id="call">9. Call native functionality from .NET <a class="permalink" href="#call" aria-label="Link to 9. Call native functionality from .NET">#</a></h3>
+<p>Add this page to your app and adjust the namespace and imports for your project. The constructor receives <code>IBatteryService</code>. The page requests the current state, watches for updates every two seconds, and cancels that work when the page disappears.</p>
+<div class="codebox">
+  <div class="codebar"><span>BatteryPage.cs</span></div>
+  <pre tabindex="0" aria-label="BatteryPage.cs"><code data-language="csharp">namespace Acme.Device.MauiApp;
+
+public sealed class BatteryPage : ContentPage
+{
+    private readonly IBatteryService battery;
+    private readonly Label level = new() { FontSize = 32, Text = &quot;Reading battery…&quot; };
+    private readonly Label status = new();
+    private readonly Label lastRead = new();
+    private readonly Label message = new();
+    private CancellationTokenSource? watch;
+
+    public BatteryPage(IBatteryService battery)
+    {
+        this.battery = battery;
+        Title = &quot;Battery&quot;;
+
+        var confirm = new Button { Text = &quot;Test native confirmation&quot; };
+        confirm.Clicked += Confirm;
+        Content = new VerticalStackLayout
+        {
+            Padding = 24,
+            Spacing = 12,
+            Children = { level, status, lastRead, confirm, message }
+        };
+    }
+
+    protected override async void OnAppearing()
+    {
+        base.OnAppearing();
+        watch?.Cancel();
+        var session = new CancellationTokenSource();
+        watch = session;
+        try
+        {
+            Show(await battery.GetStateAsync(session.Token), session.Token);
+            await foreach (var state in battery.WatchAsync(2000, session.Token))
+                Show(state, session.Token);
+        }
+        catch (OperationCanceledException) when (session.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex)
+        {
+            if (!session.IsCancellationRequested)
+                message.Text = ex.Message;
+        }
+        finally
+        {
+            if (watch == session)
+                watch = null;
+            session.Dispose();
+        }
+    }
+
+    protected override void OnDisappearing()
+    {
+        watch?.Cancel();
+        base.OnDisappearing();
+    }
+
+    private void Show(BatteryState state, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        level.Text = state.Level &lt; 0 ? &quot;Battery level unavailable&quot; : $&quot;{state.Level:P0}&quot;;
+        status.Text = state.Status.ToString();
+        lastRead.Text = $&quot;Last read at {state.ReadAt.ToLocalTime():T}&quot;;
+    }
+
+    private async void Confirm(object? sender, EventArgs e)
+    {
+        var button = (Button)sender!;
+        button.IsEnabled = false;
+        try
+        {
+            bool accepted = await battery.ConfirmAsync(&quot;Battery&quot;, &quot;Keep monitoring the battery?&quot;);
+            message.Text = accepted ? &quot;Confirmed&quot; : &quot;Cancelled&quot;;
+        }
+        catch (Exception ex)
+        {
+            message.Text = ex.Message;
+        }
+        finally
+        {
+            button.IsEnabled = true;
+        }
+    }
+}</code></pre>
+</div>
+
+<h3 id="run">10. Build and test the app <a class="permalink" href="#run" aria-label="Link to 10. Build and test the app">#</a></h3>
+<p>From the Bindery repository root, build the Battery sample for your installed target. For your own project, substitute the path to its MAUI project.</p>
+<div class="tabset" data-tabs aria-label="Build commands by platform">
+<section data-tab="iOS" id="build-ios"><h3 class="fallback-title">iOS</h3><div class="codebox">
+  <div class="codebar"><span>iOS build</span></div>
+  <pre tabindex="0" aria-label="iOS build"><code data-language="sh">dotnet build samples/Battery/Acme.Device.MauiApp -f net11.0-ios</code></pre>
+</div><p>Run it from your IDE on an Apple silicon simulator or a signed device. A simulator can report that battery level is unavailable.</p>
+<aside class="note"><strong>iOS toolchain caveat</strong><p>During verification with the pinned iOS workload and Xcode 27.2, the Battery integration library built, but the MAUI simulator app failed in generated Objective-C with duplicate Foundation interfaces. The Android app built successfully.</p></aside></section>
+<section data-tab="Android" id="build-android"><h3 class="fallback-title">Android</h3><div class="codebox">
+  <div class="codebar"><span>Android build</span></div>
+  <pre tabindex="0" aria-label="Android build"><code data-language="sh">dotnet build samples/Battery/Acme.Device.MauiApp -f net11.0-android</code></pre>
+</div><p>Run it from your IDE on an API 28+ emulator or connected device.</p></section>
+</div>
+<p>Open the Battery page and check the level or unavailable message, charge status, and timestamp. The timestamp should refresh while the stream runs. Tap <strong>Test native confirmation</strong> and choose an action to see the result returned to C#.</p>
+
+  <nav class="step-nav" aria-label="Adjacent sections for Build the Battery integration"><a href="#install">← Install Bindery</a><a href="#concepts">Core concepts →</a></nav>
+</section><section class="doc-section" id="concepts" aria-labelledby="heading-concepts">
+  <h2 id="heading-concepts">Core concepts <a class="permalink" href="#concepts" aria-label="Link to Core concepts">#</a></h2>
+  
+<h3 id="services">Services and generated code <a class="permalink" href="#services" aria-label="Link to Services and generated code">#</a></h3>
+<p><code>[NativeService("battery")]</code> declares an interface implemented by native handlers. The service ID combines the module prefix and service name. The generated C# proxy forwards calls and returns typed results. The native dispatcher routes calls to your implementation.</p>
+<p><code>[ManagedService]</code> reverses the direction. C# implements the contract, and Swift and Kotlin use generated clients. Managed service methods return <code>Task</code> or <code>Task&lt;T&gt;</code>. See <a href="#native-to-managed">native-to-managed calls</a>.</p>
+<h3 id="contract-types">Contract types <a class="permalink" href="#contract-types" aria-label="Link to Contract types">#</a></h3>
+<p>Supported values include <code>bool</code>, <code>string</code>, <code>int</code>, <code>long</code>, <code>float</code>, <code>double</code>, <code>decimal</code>, <code>DateTime</code>, <code>DateTimeOffset</code>, <code>Guid</code>, <code>byte[]</code>, enums, supported data models, and nullable values. Collections include arrays, <code>List&lt;T&gt;</code>, <code>IReadOnlyList&lt;T&gt;</code>, and <code>Dictionary&lt;string,T&gt;</code> of supported types. Greeter’s <a href="https://github.com/Artides/Bindery/blob/main/samples/Greeter/Contoso.Greeter/Contracts/GreeterContracts.cs">AllTypes model</a> exercises these across the bridge. Use distinct method names and concrete signatures.</p>
+<h3 id="calls-and-streams">Async calls, streams, and cancellation <a class="permalink" href="#calls-and-streams" aria-label="Link to Async calls, streams, and cancellation">#</a></h3>
+<p>Use <code>Task</code> or <code>Task&lt;T&gt;</code> for a one-shot operation. Native services can return <code>IAsyncEnumerable&lt;T&gt;</code>, implemented as <code>AsyncThrowingStream</code> in Swift or <code>Flow</code> in Kotlin. A single final <code>CancellationToken</code> carries cancellation to the native operation. End the native producer cooperatively when the consumer stops.</p>
+<p>A native service returning <code>void</code> or a plain value runs synchronously. The handler completes on the calling thread before the call returns. Use this for quick native operations.</p>
+<h3 id="threading">Main-thread execution <a class="permalink" href="#threading" aria-label="Link to Main-thread execution">#</a></h3>
+<p>Apply <code>[MainThread]</code> to a native service or method for work that needs the platform’s main thread. The generated bridge dispatches accordingly. A synchronous main-thread call made from a background thread waits for the main thread.</p>
+<aside class="note"><strong>Avoid a synchronous wait cycle</strong><p>Keep long work in task-based methods. A background thread making a synchronous main-thread call must be able to wait without the main thread waiting on it.</p></aside>
+<h3 id="lifecycle">Dependency injection and application lifecycle <a class="permalink" href="#lifecycle" aria-label="Link to Dependency injection and application lifecycle">#</a></h3>
+<p>Register <code>AddBindery()</code> and the generated module extension, such as <code>AddAcmeDevice()</code>. To start the bridge before DI exists, use the generated host accessor. One bridge can be active per process. The container adopting the host disposes it.</p>
+<div class="codebox">
+  <div class="codebar"><span>Early startup · inside app startup</span></div>
+  <pre tabindex="0" aria-label="Early startup · inside app startup"><code data-language="csharp">var host = BinderyHost.Start();
+var battery = host.GetBatteryService();
+builder.Services.AddBindery(host).AddAcmeDevice();</code></pre>
+</div>
+<p>In MAUI, <code>UseBinderyLifecycle()</code> forwards URL and intent events when registered before <code>Build()</code>. In a direct .NET mobile app, forward relevant callbacks to <code>BinderyLifecycle</code>. See the <a href="https://github.com/Artides/Bindery/blob/main/samples/Battery/Acme.Device.MauiApp/MauiProgram.cs">MAUI registration</a>, <a href="https://github.com/Artides/Bindery/blob/main/samples/Greeter/Contoso.Greeter.App/AppDelegate.cs">iOS host</a>, and <a href="https://github.com/Artides/Bindery/blob/main/samples/Greeter/Contoso.Greeter.AndroidApp/MainActivity.cs">Android host</a>.</p>
+<h3 id="errors">Error handling <a class="permalink" href="#errors" aria-label="Link to Error handling">#</a></h3>
+<p>Throw <code>BinderyError</code> in a native handler to report a stable error code and message to C# through <code>NativeServiceException</code>. Unhandled native errors use the <code>unhandled</code> code. An unimplemented handler surfaces as <code>NativeMethodNotImplementedException</code>. Handle cancellation separately from native failures.</p>
+
+  <nav class="step-nav" aria-label="Adjacent sections for Core concepts"><a href="#first-integration">← Build the Battery integration</a><a href="#configuration">Configure native dependencies →</a></nav>
+</section><section class="doc-section" id="configuration" aria-labelledby="heading-configuration">
+  <h2 id="heading-configuration">Configure native dependencies <a class="permalink" href="#configuration" aria-label="Link to Configure native dependencies">#</a></h2>
+  
+<p>Edit <code>Bindery.xml</code> beside your integration <code>.csproj</code>. Relative paths resolve from that directory. Absolute paths are supported. Bindery uses local vendor binaries in place, so prefer repository-relative paths for shared dependencies.</p>
+<p>This example combines iOS and Android dependency declarations. Replace illustrative vendor coordinates, files, and repository URLs with real values or start with the <a href="https://github.com/Artides/Bindery/blob/main/samples/Greeter/Contoso.Greeter/Bindery.xml">working Greeter configuration</a>.</p>
+<div class="codebox">
+  <div class="codebar"><span>Bindery.xml · dependency example</span></div>
+  <pre tabindex="0" aria-label="Bindery.xml · dependency example"><code data-language="xml">&lt;Bindery&gt;
+  &lt;Module Name=&quot;AcmeDevice&quot; Prefix=&quot;acme.device&quot; /&gt;
+  &lt;IOS MinimumVersion=&quot;15.0&quot; Linkage=&quot;dynamic&quot;&gt;
+    &lt;XCFramework Path=&quot;vendor/Analytics.xcframework&quot; Redistribute=&quot;true&quot; /&gt;
+    &lt;SwiftPackage Url=&quot;https://github.com/apple/swift-numerics&quot; Version=&quot;1.1.1&quot;&gt;
+      &lt;Product Name=&quot;RealModule&quot; /&gt;
+    &lt;/SwiftPackage&gt;
+  &lt;/IOS&gt;
+  &lt;Android MinSdk=&quot;28&quot;&gt;
+    &lt;Maven Group=&quot;io.noties.markwon&quot; Artifact=&quot;core&quot; Version=&quot;4.6.2&quot; /&gt;
+    &lt;Maven Group=&quot;com.example&quot; Artifact=&quot;sdk&quot; Version=&quot;2.0.0&quot; Repository=&quot;vendor&quot; /&gt;
+    &lt;Library Path=&quot;vendor/analytics.aar&quot; /&gt;
+    &lt;Library Path=&quot;vendor/crypto.jar&quot; Redistribute=&quot;false&quot; /&gt;
+    &lt;Repository Name=&quot;vendor&quot; Url=&quot;https://maven.example.com/releases&quot; Authenticated=&quot;true&quot; /&gt;
+    &lt;PackageMapping Maven=&quot;androidx.annotation:annotation&quot; Use=&quot;Xamarin.AndroidX.Annotation/1.11.0&quot; /&gt;
+  &lt;/Android&gt;
+&lt;/Bindery&gt;</code></pre>
+</div>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Reference table"><table><thead><tr><th scope="col">Element</th><th scope="col">Options</th></tr></thead><tbody><tr><td>Module</td><td>Optional <code>Name</code> and <code>Prefix</code> are derived from the package ID by default.</td></tr><tr><td>IOS</td><td><code>MinimumVersion</code> defaults to <code>15.0</code>. The sample uses the default <code>Linkage="dynamic"</code>. A dynamic bridge can link static vendor XCFrameworks.</td></tr><tr><td>XCFramework</td><td>Set <code>Path</code>. The build checks slices, linkage, and privacy manifests. The app supplies dynamic frameworks marked <code>Redistribute="false"</code>. Packing a static framework with that setting fails because its code links into the module.</td></tr><tr><td>SwiftPackage</td><td>Set <code>Url</code>, minimum <code>Version</code>, and one or more <code>Product Name="…"</code> elements. Xcode resolves the products.</td></tr><tr><td>Android</td><td><code>MinSdk</code> defaults to <code>28</code>. Set the .NET target’s supported OS version to match the requirements of your app and its native dependencies.</td></tr><tr><td>Maven</td><td>Set <code>Group</code>, <code>Artifact</code>, and <code>Version</code>. Use <code>Repository</code> to select <code>Google</code>, <code>MavenCentral</code>, or a named repository. Gradle resolves transitives. The redistribution flag applies to the declared artifact.</td></tr><tr><td>Library</td><td>Set <code>Path</code> to a local AAR or JAR. Declare its dependencies separately. The consuming app supplies files marked <code>Redistribute="false"</code>.</td></tr><tr><td>Repository</td><td>Set <code>Name</code> and an absolute <code>Url</code>. <code>Authenticated</code> defaults to <code>false</code>. With authentication enabled, put <code>vendorUsername</code> and <code>vendorPassword</code> in your user Gradle properties for a repository named <code>vendor</code>.</td></tr><tr><td>PackageMapping</td><td>Set <code>Maven="group:artifact"</code> and <code>Use</code> to a restored NuGet ID, an exact <code>ID/version</code>, <code>maven</code> to force the Maven artifact, or <code>ignore</code> when the app supplies it separately.</td></tr></tbody></table></div>
+<p><code>Redistribute</code> defaults to <code>true</code> for <code>XCFramework</code>, <code>Maven</code>, and <code>Library</code>. Dynamic vendor XCFrameworks marked for redistribution travel in the native resource sidecar. Static vendor frameworks link into the bridge.</p>
+<h3 id="android-mapping">Align Android bindings <a class="permalink" href="#android-mapping" aria-label="Link to Align Android bindings">#</a></h3>
+<p>After NuGet restore, Gradle resolves the Maven graph. Bindery checks the integration project’s Android target in <code>obj/project.assets.json</code> for corresponding restored NuGet bindings. Other Maven artifacts are passed to the workload as native Android libraries and can be called from Kotlin.</p>
+<p>To share a binding with the app or use its C# APIs, add the NuGet reference in the integration and align versions with the app. A binding restored only by the app can duplicate Java classes already embedded in the packaged integration. Repack with the shared binding restored in the integration. Greeter demonstrates Markwon and an explicit AndroidX Annotation binding reference.</p>
+<h3 id="source-control">Source control <a class="permalink" href="#source-control" aria-label="Link to Source control">#</a></h3>
+<p>Commit contracts, <code>Bindery.xml</code>, handlers, generated Xcode and Gradle project files, Gradle wrapper JAR and properties, and SwiftPM’s <code>Package.resolved</code> when present. Put custom Xcode settings in <code>User.xcconfig</code>. Keep your edits to <code>PrivacyInfo.xcprivacy</code>, <code>AndroidManifest.xml</code>, and <code>consumer-rules.pro</code> in source control. Ignore <code>obj/</code>, generated native source directories, and extracted cores under <code>.bindery/</code>.</p>
+<h3 id="migration">Migrate from legacy configuration <a class="permalink" href="#migration" aria-label="Link to Migrate from legacy configuration">#</a></h3>
+<p>When <code>Bindery.xml</code> is missing, the first build imports <code>bindery.json</code>, including module and platform settings, and converts paths formerly relative to the native project directories. Review and commit the XML. It takes precedence on subsequent builds. Move binding references you still need into explicit <code>PackageReference</code> items, then remove the old <code>Bindery.Dependencies.props</code> import and file. Older <code>gradlew</code> and <code>gradlew.bat</code> scripts are optional if your own workflows do not call them.</p>
+
+  <nav class="step-nav" aria-label="Adjacent sections for Configure native dependencies"><a href="#concepts">← Core concepts</a><a href="#advanced">Build for reuse →</a></nav>
+</section><section class="doc-section" id="advanced" aria-labelledby="heading-advanced">
+  <h2 id="heading-advanced">Build for reuse <a class="permalink" href="#advanced" aria-label="Link to Build for reuse">#</a></h2>
+  
+<h3 id="vendor-sdk">Wrap a third-party SDK <a class="permalink" href="#vendor-sdk" aria-label="Link to Wrap a third-party SDK">#</a></h3>
+<p>Choose a small contract that reflects operations your .NET app needs. Add the dependency in <a href="#configuration">Bindery.xml</a>, build the relevant target, then import and call its API from the native handler. Translate SDK values to contract types at that boundary. See the <a href="https://github.com/Artides/Bindery/blob/main/samples/Greeter/Contoso.Greeter/native/apple/Handlers/GreeterService.swift">Swift Greeter handler</a> and <a href="https://github.com/Artides/Bindery/blob/main/samples/Greeter/Contoso.Greeter/native/android/bridge/src/main/kotlin/handlers/GreeterService.kt">Kotlin Greeter handler</a> for working integrations.</p>
+<h3 id="packaging">Package and verify in a consuming app <a class="permalink" href="#packaging" aria-label="Link to Package and verify in a consuming app">#</a></h3>
+<p>From the integration project directory, pack the requested targets. In this example <code>../nuget.config</code> is the workspace’s NuGet config. Add the local source once.</p>
+<div class="codebox">
+  <div class="codebar"><span>sh</span></div>
+  <pre tabindex="0" aria-label="sh"><code data-language="sh">dotnet pack -c Release -p:PackageVersion=1.0.0 -o ../packages
+dotnet nuget add source &quot;$PWD/../packages&quot; --name acme-local \
+  --configfile ../nuget.config</code></pre>
+</div>
+<p>The package contains the integration assembly and native assets for the built targets. Publish to a feed reachable by the app and make the matching Bindery runtime package available for transitive restore. Use the same registration and calls after replacing the project reference with the package reference.</p>
+<div class="codebox">
+  <div class="codebar"><span>App project reference</span></div>
+  <pre tabindex="0" aria-label="App project reference"><code data-language="xml">&lt;PackageReference Include=&quot;Acme.Device&quot; Version=&quot;1.0.0&quot; /&gt;</code></pre>
+</div>
+<p>Build and run a separate consuming app to verify that the native payload reaches it. The <a href="https://github.com/Artides/Bindery/tree/main/samples/PackageConsumer">Package Consumer sample</a> exercises the packed Greeter integration.</p>
+<h3 id="update-contracts">Update a contract <a class="permalink" href="#update-contracts" aria-label="Link to Update a contract">#</a></h3>
+<p>Edit the C# source and rebuild each affected mobile target. Update existing Swift and Kotlin handlers to match the generated protocols. The native compilers surface signature mismatches. Use normal package versioning and <code>[Obsolete]</code> to manage API evolution for consumers.</p>
+<h3 id="native-to-managed">Call from native code into .NET <a class="permalink" href="#native-to-managed" aria-label="Link to Call from native code into .NET">#</a></h3>
+<p>Declare a <code>[ManagedService]</code> interface, implement it in the app, and register it using <code>AddManagedService&lt;TContract,TImplementation&gt;()</code>. Call the generated client from Swift or Kotlin. Greeter’s <code>IGreeterHost</code> asks the managed app for the current user name and validates input during a native request.</p>
+<p><a href="https://github.com/Artides/Bindery/blob/main/samples/Greeter/Contoso.Greeter/Contracts/GreeterContracts.cs">Greeter contracts ↗</a> · <a href="https://github.com/Artides/Bindery/blob/main/samples/Greeter/Shared/GreeterHost.cs">Managed implementation ↗</a></p>
+<h3 id="native-views">Return a native view <a class="permalink" href="#native-views" aria-label="Link to Return a native view">#</a></h3>
+<p>Declare a native service method returning <code>Task&lt;NativeView&gt;</code> directly and mark it <code>[MainThread]</code> for UI work. Return a <code>UIView</code> in Swift or <code>android.view.View</code> in Kotlin. On the platform-specific C# side, <code>View</code> exposes the original object as a UIKit or Android view, including instances of native subclasses. Access it on the UI thread.</p>
+<div class="codebox">
+  <div class="codebar"><span>Greeter contract · method excerpt</span></div>
+  <pre tabindex="0" aria-label="Greeter contract · method excerpt"><code data-language="csharp">[MainThread]
+Task&lt;NativeView&gt; CreatePanelAsync(CancellationToken cancellationToken = default);</code></pre>
+</div>
+<p>Greeter’s iOS and Android apps display the returned label and update its text from C#.</p>
+
+  <nav class="step-nav" aria-label="Adjacent sections for Build for reuse"><a href="#configuration">← Configure native dependencies</a><a href="#troubleshooting">Debug and troubleshoot →</a></nav>
+</section><section class="doc-section" id="troubleshooting" aria-labelledby="heading-troubleshooting">
+  <h2 id="heading-troubleshooting">Debug and troubleshoot <a class="permalink" href="#troubleshooting" aria-label="Link to Debug and troubleshoot">#</a></h2>
+  
+<p>Build the integration project with the affected target framework so MSBuild runs generation and native compilation together. For native editing, open the generated project in Xcode or Android Studio. Check the first compiler error and compare the handler signature to the generated protocol.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Reference table"><table><thead><tr><th scope="col">Symptom</th><th scope="col">What to check</th></tr></thead><tbody><tr><td>iOS build reports the wrong Xcode version</td><td>Run <code>xcodebuild -version</code> and select Xcode 27.2, or set <code>DEVELOPER_DIR</code> to its <code>Contents/Developer</code> directory.</td></tr><tr><td>Android toolchain is missing</td><td>Check JDK 17+, Android API 36, and the matching .NET workload. Set <code>AndroidSdkDirectory</code> and <code>JavaSdkDirectory</code> if needed.</td></tr><tr><td>Bindery fails to restore</td><td>Check the local feed source, package version, and any package source mapping. Bootstrap the repository feed if it lacks the package.</td></tr><tr><td><code>NativeMethodNotImplementedException</code></td><td>Implement the stub for the running platform and rebuild the app.</td></tr><tr><td>A handler stops compiling after a C# change</td><td>Update it to match the generated protocol and rebuild the relevant target.</td></tr><tr><td>A mapping requires a missing NuGet package</td><td>Add the indicated reference to the integration project and restore.</td></tr><tr><td>Duplicate Java classes in the app</td><td>Align shared Android bindings in the integration and the app, then repack the integration.</td></tr><tr><td>App runs an old implementation after repacking</td><td>Pack with a new version and update the app reference, or restore from a fresh NuGet cache.</td></tr></tbody></table></div>
+
+  <nav class="step-nav" aria-label="Adjacent sections for Debug and troubleshoot"><a href="#advanced">← Build for reuse</a><a href="#agents">Use the Bindery skill →</a></nav>
+</section><section class="doc-section" id="agents" aria-labelledby="heading-agents">
+  <h2 id="heading-agents">Use the Bindery skill <a class="permalink" href="#agents" aria-label="Link to Use the Bindery skill">#</a></h2>
+  
+<p>The repository includes a <a href="https://github.com/Artides/Bindery/blob/main/skills/bindery/SKILL.md">Bindery skill for compatible coding agents</a>. It covers working with the project’s native targets, contract changes, generated files, native SDK declarations, and verification through MSBuild.</p>
+<p>With the repository available in your workspace, ask your agent to read <code>skills/bindery/SKILL.md</code> before working on the integration. If your agent supports skill discovery, follow its own instructions for adding a skill directory. Keep the linked samples available so the agent can inspect working examples.</p>
+<div class="codebox">
+  <div class="codebar"><span>Create a Battery integration</span></div>
+  <pre tabindex="0" aria-label="Create a Battery integration"><code data-language="">Use the Bindery skill to create a .NET integration that exposes native battery information on iOS and Android. Define the C# contract, implement the Swift and Kotlin handlers, and show how to consume it from a .NET MAUI application.</code></pre>
+</div>
+<div class="codebox">
+  <div class="codebar"><span>Integrate a vendor SDK</span></div>
+  <pre tabindex="0" aria-label="Integrate a vendor SDK"><code data-language="">Use the Bindery skill to add a Maven dependency to my Android integration. Update Bindery.xml and check whether its AndroidX dependencies should use bindings already restored by my project. Build the Android target.</code></pre>
+</div>
+<div class="codebox">
+  <div class="codebar"><span>Evolve the contract</span></div>
+  <pre tabindex="0" aria-label="Evolve the contract"><code data-language="">Use the Bindery skill to add a cancellable stream to my C# contract. Update the Swift and Kotlin handlers, preserve their existing behavior, and show how the MAUI page cancels the stream.</code></pre>
+</div>
+
+  <nav class="step-nav" aria-label="Adjacent sections for Use the Bindery skill"><a href="#troubleshooting">← Debug and troubleshoot</a><a href="#samples">Samples and reference →</a></nav>
+</section><section class="doc-section" id="samples" aria-labelledby="heading-samples">
+  <h2 id="heading-samples">Samples and reference <a class="permalink" href="#samples" aria-label="Link to Samples and reference">#</a></h2>
+  
+<dl class="feature-list">
+  <div><dt><a href="https://github.com/Artides/Bindery/tree/main/samples/Battery">Battery</a></dt><dd>A complete integration and MAUI app. <a href="https://github.com/Artides/Bindery/blob/main/samples/Battery/Acme.Device/Contracts/BatteryContracts.cs">Contract</a> · <a href="https://github.com/Artides/Bindery/blob/main/samples/Battery/Acme.Device/native/apple/Handlers/BatteryService.swift">Swift</a> · <a href="https://github.com/Artides/Bindery/blob/main/samples/Battery/Acme.Device/native/android/bridge/src/main/kotlin/handlers/BatteryService.kt">Kotlin</a> · <a href="https://github.com/Artides/Bindery/blob/main/samples/Battery/Acme.Device.MauiApp/BatteryPage.cs">MAUI page</a></dd></div>
+  <div><dt><a href="https://github.com/Artides/Bindery/tree/main/samples/Greeter">Greeter</a></dt><dd>Native SDK dependencies, reverse calls, native views, and end-to-end checks for MAUI and direct .NET mobile hosts. <a href="https://github.com/Artides/Bindery/blob/main/samples/Greeter/Contoso.Greeter/Bindery.xml">Bindery.xml</a> · <a href="https://github.com/Artides/Bindery/blob/main/samples/Greeter/Shared/SelfTests.cs">Shared checks</a></dd></div>
+  <div><dt><a href="https://github.com/Artides/Bindery/tree/main/samples/PackageConsumer">Package Consumer</a></dt><dd>A separate app that restores and exercises the packed Greeter integration.</dd></div>
+  <div><dt>Project reference</dt><dd><a href="https://github.com/Artides/Bindery/blob/main/CLAUDE.md">Repository architecture</a> · <a href="https://github.com/Artides/Bindery/blob/main/docs/design.md">Design notes (Italian)</a> · <a href="https://github.com/Artides/Bindery/blob/main/docs/piano.md">Milestones (Italian)</a></dd></div>
+</dl>
+
+  <nav class="step-nav" aria-label="Adjacent sections for Samples and reference"><a href="#agents">← Use the Bindery skill</a><a href="#overview">Back to overview ↑</a></nav>
+</section>
+  </main>
+  <aside class="page-toc" hidden><nav aria-label="On this page"><p>In this section</p><ul></ul></nav></aside>
+</div>
+<footer class="site-footer">
+  <div class="wrap footer-inner">
+    <a class="brand" href="index.html"><img src="assets/img/mark.svg" width="30" height="30" alt="">Bindery</a>
+    <nav aria-label="Footer navigation">
+      <a href="documentation.html">Documentation</a>
+      <a href="https://github.com/Artides/Bindery/tree/main/samples">Samples</a>
+      <a href="https://github.com/Artides/Bindery/blob/main/skills/bindery/SKILL.md">AI Skill</a>
+      <a href="https://github.com/Artides/Bindery">GitHub</a>
+      <a href="https://github.com/Artides/Bindery/blob/main/LICENSE">MIT license</a>
+    </nav>
+  </div>
+</footer>
+<div role="status" class="sr-only" id="clipboard-status"></div>
+</body>
+</html>

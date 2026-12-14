@@ -5,7 +5,7 @@ description: Create and build Bindery integrations for .NET iOS and Android, edi
 
 # Bindery
 
-Use the `Bindery` NuGet package in a .NET class library that owns the C# contracts and the native handlers. MSBuild runs the bundled .NET engine to generate the C# proxies, Swift and Kotlin glue, and the native projects. Use the [README](../../README.md) for the full setup and configuration reference.
+Use the `Bindery` NuGet package in a .NET class library that owns the C# contracts and the native handlers. MSBuild runs the bundled .NET engine to generate the C# proxies, Swift and Kotlin glue, and the native projects. Use the [developer documentation](https://artides.github.io/Bindery/documentation.html) for the full setup and configuration reference.
 
 ## Build an integration
 

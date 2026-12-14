@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Bindery | Native APIs. One C# contract.</title>
+  <meta name="description" content="Bring Swift and Kotlin APIs to .NET and .NET MAUI with C# contracts, generated native bridges, and MSBuild integration.">
+  <link rel="canonical" href="https://artides.github.io/Bindery/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Bindery">
+  <meta property="og:title" content="Bindery | Native APIs. One C# contract.">
+  <meta property="og:description" content="Bring Swift and Kotlin APIs to .NET and .NET MAUI with C# contracts, generated native bridges, and MSBuild integration.">
+  <meta property="og:url" content="https://artides.github.io/Bindery/">
+  <meta property="og:image" content="https://artides.github.io/Bindery/assets/img/social.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Bindery. Native APIs. One C# contract.">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "Bindery | Native APIs. One C# contract.", "url": "https://artides.github.io/Bindery/", "description": "Bring Swift and Kotlin APIs to .NET and .NET MAUI with C# contracts, generated native bridges, and MSBuild integration.", "inLanguage": "en"}</script>
+  <link rel="icon" href="assets/img/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/css/style.css">
+  <script defer src="assets/js/main.js"></script>
+</head>
+<body class="landing">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="index.html"><img src="assets/img/mark.svg" width="36" height="36" alt="">Bindery</a>
+    <nav class="site-nav" aria-label="Main navigation">
+      <a href="index.html#workflow">How it works</a>
+      <a href="documentation.html">Documentation</a>
+      <a href="index.html#examples">Examples</a>
+      <a href="index.html#ai-skill">AI Skill</a>
+    </nav>
+    <div class="header-actions">
+      <a href="https://github.com/Artides/Bindery" class='github-link'>GitHub ↗</a>
+      <a href="documentation.html#first-integration" class='button'>Get Started</a>
+    </div>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="signal"></span> Native interoperability for .NET</p>
+        <h1>Native APIs.<br><em>One C# contract.</em></h1>
+        <p class="lede">Bring Swift and Kotlin functionality to your .NET apps. Define a C# interface, implement the native behavior, and let Bindery generate the glue code and build the integration.</p>
+        <div class="actions">
+          <a href="documentation.html#first-integration" class='button'>Get Started →</a>
+          <a href="https://github.com/Artides/Bindery" class="button secondary">View on GitHub ↗</a>
+        </div>
+        <a class="skill-link" href="#ai-skill">Includes a dedicated skill for AI coding agents <span aria-hidden="true">↘</span></a>
+      </div>
+      <figure class="hero-demo" aria-label="Battery contract connected to iOS and Android implementations">
+        <div class="hero-contract"><div class="codebox">
+  <div class="codebar"><span>BatteryContracts.cs · excerpt</span></div>
+  <pre tabindex="0" aria-label="BatteryContracts.cs · excerpt"><code data-language="csharp">[NativeService(&quot;battery&quot;)]
+public interface IBatteryService
+{
+    Task&lt;BatteryState&gt; GetStateAsync(CancellationToken cancellationToken = default);
+}</code></pre>
+</div></div>
+        <div class="weave" aria-hidden="true"><img src="assets/img/threads.svg" width="620" height="136" alt=""><span>Generated bridge</span></div>
+        <div class="targets">
+          <a class="target swift" data-route="swift" href="#example-swift"><span>Swift / iOS</span><strong>BatteryService.swift</strong></a>
+          <a class="target kotlin" data-route="kotlin" href="#example-kotlin"><span>Kotlin / Android</span><strong>BatteryService.kt</strong></a>
+        </div>
+        <figcaption>Choose a platform to see its Battery handler.</figcaption>
+      </figure>
+    </div>
+  </section>
+  <div class="tech-strip"><div class="wrap"><span>.NET 11</span><span>iOS + Android</span><span>MSBuild</span><span>MIT licensed</span></div></div>
+
+  <section class="wrap section split" id="problem">
+    <div><p class="eyebrow">The integration problem</p><h2>The SDK is native.<br>Your app is .NET.</h2></div>
+    <div class="section-copy"><p>The Swift or Kotlin SDK has the feature you need. Without suitable .NET bindings, even one operation can mean writing interop glue, coordinating native projects, and packaging their dependencies.</p>
+    <p>Bindery lets you expose the operations your app needs through a typed C# interface. You write the platform behavior. A build regenerates the proxies and bridges from the contract.</p></div>
+  </section>
+
+  <section class="band" id="workflow"><div class="wrap section">
+    <p class="eyebrow">How it works</p><h2>Follow the call.</h2>
+    <p class="section-intro">Open any stage to see where your code fits and what the build supplies.</p>
+    <div class="workflow"><details class="flow-step" open>
+  <summary><span class="flow-action">Define</span><strong>C# contract</strong><span class="ownership">You write</span></summary>
+  <p>Describe the operations and data types your .NET app needs. The public interface is the shared source for both platforms.</p>
+</details>
+<details class="flow-step">
+  <summary><span class="flow-action">Build</span><strong>Bindery + MSBuild</strong><span class="ownership">Build step</span></summary>
+  <p>A direct package reference runs Bindery during the integration build. MSBuild builds the generated native projects for the selected target.</p>
+</details>
+<details class="flow-step">
+  <summary><span class="flow-action">Generate</span><strong>Proxies + bridges</strong><span class="ownership generated">Bindery generates</span></summary>
+  <p>The typed C# proxy forwards calls to the native dispatcher. Generated models and protocols keep the two sides aligned.</p>
+</details>
+<details class="flow-step">
+  <summary><span class="flow-action">Implement</span><strong>Swift + Kotlin handlers</strong><span class="ownership">You write</span></summary>
+  <p>Fill in each platform’s handler with the SDK or OS calls. Bindery keeps existing handler files when you rebuild.</p>
+</details>
+<details class="flow-step">
+  <summary><span class="flow-action">Call</span><strong>SDKs + platform APIs</strong><span class="ownership">Native dependencies</span></summary>
+  <p>Your .NET app calls the C# interface. The handler invokes the native API and the bridge returns the result.</p>
+</details></div>
+    <p class="section-link"><a href="documentation.html#first-integration">Walk through your first build →</a></p>
+  </div></section>
+
+  <section class="wrap section examples" id="examples">
+    <p class="eyebrow">Working example / Battery</p><h2>Read the battery from C#.</h2>
+    <p class="section-intro">One interface reads battery state, streams updates, and opens a native confirmation dialog. Explore the code that runs on each side.</p>
+    <div class="tabset" data-tabs aria-label="Battery source files">
+<section data-tab="C# Contract" id="example-contract"><h3 class="fallback-title">C# Contract</h3><div class="codebox">
+  <div class="codebar"><span>BatteryContracts.cs</span></div>
+  <pre tabindex="0" aria-label="BatteryContracts.cs"><code data-language="csharp">using Bindery;
+
+namespace Acme.Device;
+
+[NativeService(&quot;battery&quot;)]
+public interface IBatteryService
+{
+    Task&lt;BatteryState&gt; GetStateAsync(CancellationToken cancellationToken = default);
+
+    // A stream: native code pushes a value every intervalMs until the caller stops.
+    IAsyncEnumerable&lt;BatteryState&gt; WatchAsync(int intervalMs, CancellationToken cancellationToken);
+
+    // Runs on the main thread: it shows a dialog.
+    [MainThread]
+    Task&lt;bool&gt; ConfirmAsync(string title, string message);
+}
+
+public enum ChargeStatus { Unknown, Charging, Discharging, Full }
+
+public sealed record BatteryState(double Level, ChargeStatus Status, DateTime ReadAt);</code></pre>
+</div><p class="example-note">The contract defines one-shot, streaming, and main-thread calls. <a href="https://github.com/Artides/Bindery/blob/main/samples/Battery/Acme.Device/Contracts/BatteryContracts.cs">View full source ↗</a></p></section>
+<section data-tab="Swift" id="example-swift"><h3 class="fallback-title">Swift</h3><div class="codebox">
+  <div class="codebar"><span>BatteryService.swift · excerpt</span></div>
+  <pre tabindex="0" aria-label="BatteryService.swift · excerpt"><code data-language="swift">func getState() async throws -&gt; BatteryState {
+    await MainActor.run { Self.read() }
+}</code></pre>
+</div><p class="example-note">The handler reads UIKit battery state on the main actor. <a href="https://github.com/Artides/Bindery/blob/main/samples/Battery/Acme.Device/native/apple/Handlers/BatteryService.swift">View full source ↗</a></p></section>
+<section data-tab="Kotlin" id="example-kotlin"><h3 class="fallback-title">Kotlin</h3><div class="codebox">
+  <div class="codebar"><span>BatteryService.kt · excerpt</span></div>
+  <pre tabindex="0" aria-label="BatteryService.kt · excerpt"><code data-language="kotlin">override suspend fun getState(): BatteryState = read()</code></pre>
+</div><p class="example-note">The handler reads Android battery state from a battery-change intent. <a href="https://github.com/Artides/Bindery/blob/main/samples/Battery/Acme.Device/native/android/bridge/src/main/kotlin/handlers/BatteryService.kt">View full source ↗</a></p></section>
+<section data-tab=".NET Usage" id="example-dotnet"><h3 class="fallback-title">.NET Usage</h3><div class="codebox">
+  <div class="codebar"><span>BatteryPage.cs · excerpt</span></div>
+  <pre tabindex="0" aria-label="BatteryPage.cs · excerpt"><code data-language="csharp">Show(await battery.GetStateAsync(session.Token), session.Token);
+await foreach (var state in battery.WatchAsync(2000, session.Token))
+    Show(state, session.Token);</code></pre>
+</div><p class="example-note">The MAUI page consumes the injected service and cancels updates when it disappears. <a href="https://github.com/Artides/Bindery/blob/main/samples/Battery/Acme.Device.MauiApp/BatteryPage.cs">View full source ↗</a></p></section>
+</div>
+    <p class="section-link"><a href="https://github.com/Artides/Bindery/tree/main/samples/Battery">Battery sample ↗</a> <span aria-hidden="true"> / </span> <a href="documentation.html#samples">All working samples →</a></p>
+  </section>
+
+  <section class="band" id="why"><div class="wrap section split">
+    <div><p class="eyebrow">Why Bindery</p><h2>Keep the API and the build in sync.</h2></div>
+    <dl class="feature-list">
+      <div><dt>A typed API from one contract</dt><dd>Call generated proxies through the C# interface. Express synchronous calls, tasks, and cancellable streams in familiar .NET types.</dd></div>
+      <div><dt>Native implementations you own</dt><dd>Use Swift and Kotlin directly. Bindery scaffolds missing handlers and preserves existing ones when it regenerates the bridge.</dd></div>
+      <div><dt>Native dependencies in the MSBuild workflow</dt><dd>Declare Swift packages, XCFrameworks, Maven artifacts, and local AARs or JARs in <code>Bindery.xml</code>. Build through the integration project.</dd></div>
+      <div><dt>An integration you can reuse</dt><dd>Package the managed library and redistributable native assets as a NuGet package for other .NET apps.</dd></div>
+    </dl>
+  </div></section>
+
+  <section class="wrap section split" id="fit">
+    <div><p class="eyebrow">When to use it</p><h2>Give your app the native API it needs.</h2></div>
+    <div class="section-copy"><ul class="use-list">
+      <li>Wrap the operations you need from a third-party SDK.</li>
+      <li>Expose platform APIs or existing Swift and Kotlin code.</li>
+      <li>Share the same integration across .NET apps as a project or NuGet package.</li>
+    </ul><p>If a maintained .NET binding or a MAUI API already covers your use case, start there. Bindery fits a C# service boundary with supported contract types. Your team still implements the handlers and builds with the mobile toolchains.</p></div>
+  </section>
+
+  <section class="band agent-band" id="ai-skill"><div class="wrap section split">
+    <div><p class="eyebrow">AI coding agents</p><h2>Give your agent the Bindery workflow.</h2>
+      <p>Point a compatible agent at <code>skills/bindery/SKILL.md</code>. It covers creating integrations, defining contracts, implementing native handlers, editing <code>Bindery.xml</code>, adding SDK dependencies, and rebuilding affected targets.</p>
+      <p class="section-link"><a href="https://github.com/Artides/Bindery/blob/main/skills/bindery/SKILL.md">Read the Bindery skill ↗</a></p></div>
+    <div class="codebox">
+  <div class="codebar"><span>Example prompt</span></div>
+  <pre tabindex="0" aria-label="Example prompt"><code data-language="">Use the Bindery skill to create a .NET integration that exposes native battery information on iOS and Android. Define the C# contract, implement the Swift and Kotlin handlers, and show how to consume it from a .NET MAUI application.</code></pre>
+</div>
+  </div></section>
+
+  <section class="wrap section closing">
+    <h2>Build your first integration.</h2>
+    <p>Start with Battery, then use the same workflow for the native SDK your app needs.</p>
+    <div class="actions"><a href="documentation.html#first-integration" class='button'>Get Started →</a><a href="documentation.html">Documentation</a><a href="documentation.html#samples">Working Samples</a><a href="https://github.com/Artides/Bindery">GitHub</a><a href="https://github.com/Artides/Bindery/blob/main/skills/bindery/SKILL.md">AI Skill</a></div>
+  </section>
+</main>
+<footer class="site-footer">
+  <div class="wrap footer-inner">
+    <a class="brand" href="index.html"><img src="assets/img/mark.svg" width="30" height="30" alt="">Bindery</a>
+    <nav aria-label="Footer navigation">
+      <a href="documentation.html">Documentation</a>
+      <a href="https://github.com/Artides/Bindery/tree/main/samples">Samples</a>
+      <a href="https://github.com/Artides/Bindery/blob/main/skills/bindery/SKILL.md">AI Skill</a>
+      <a href="https://github.com/Artides/Bindery">GitHub</a>
+      <a href="https://github.com/Artides/Bindery/blob/main/LICENSE">MIT license</a>
+    </nav>
+  </div>
+</footer>
+<div role="status" class="sr-only" id="clipboard-status"></div>
+</body>
+</html>
