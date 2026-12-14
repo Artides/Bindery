@@ -8,6 +8,6 @@
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Bindery" Version="$(Version)" />
+    <PackageReference Include="Clover.Bindery" Version="$(Version)" />
   </ItemGroup>
 </Project>

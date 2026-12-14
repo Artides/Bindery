@@ -50,7 +50,7 @@ dotnet build samples/Battery/Acme.Device.MauiApp -f net11.0-ios
 dotnet build samples/Battery/Acme.Device.MauiApp -f net11.0-android
 ```
 
-For your own integration, add the local feed to your workspace and reference the `Bindery` package directly in the integration library. Follow the [Battery walkthrough](https://artides.github.io/Bindery/documentation.html#first-integration) and [installation guide](https://artides.github.io/Bindery/documentation.html#install).
+For your own integration, add the local feed to your workspace and reference the `Clover.Bindery` package directly in the integration library. Follow the [Battery walkthrough](https://artides.github.io/Bindery/documentation.html#first-integration) and [installation guide](https://artides.github.io/Bindery/documentation.html#install).
 
 ## What you can build
 

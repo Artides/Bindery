@@ -7,7 +7,7 @@
     <Version>0.3.0</Version>
     <Authors>Bindery contributors</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <RepositoryUrl>https://github.com/bindery-dotnet/bindery</RepositoryUrl>
+    <RepositoryUrl>https://github.com/Artides/Bindery</RepositoryUrl>
     <BinderyRepoRoot>$(MSBuildThisFileDirectory)</BinderyRepoRoot>
     <BinderyArtifacts>$(MSBuildThisFileDirectory)artifacts/</BinderyArtifacts>
   </PropertyGroup>

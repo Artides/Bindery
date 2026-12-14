@@ -95,7 +95,7 @@ cd Bindery
 ./samples/PackageConsumer/pack.sh</code></pre>
 </div>
 <p>The script packs Bindery and Greeter into <code>artifacts/packages</code>. It builds the mobile targets, so use the iOS and Android toolchains above. The samples already reference the feed through <a href="https://github.com/Artides/Bindery/blob/main/samples/nuget.config">samples/nuget.config</a>.</p>
-<p>For a separate app workspace, copy the absolute feed path into the command below and run it from your workspace root. Create <code>nuget.config</code> with <code>dotnet new nugetconfig</code> if your workspace needs one. If your workspace uses package source mapping, map <code>Bindery</code> to the local source and keep the feeds for your other dependencies.</p>
+<p>For a separate app workspace, copy the absolute feed path into the command below and run it from your workspace root. Create <code>nuget.config</code> with <code>dotnet new nugetconfig</code> if your workspace needs one. If your workspace uses package source mapping, map <code>Clover.Bindery</code> to the local source and keep the feeds for your other dependencies.</p>
 <div class="codebox">
   <div class="codebar"><span>sh</span></div>
   <pre tabindex="0" aria-label="sh"><code data-language="sh">dotnet nuget add source &quot;/absolute/path/to/Bindery/artifacts/packages&quot; \
@@ -104,7 +104,7 @@ cd Bindery
 <p>From an existing integration library directory, add a direct package reference. Use your solution’s versioning conventions if it uses central package management. The tutorial below includes this reference in the complete project file.</p>
 <div class="codebox">
   <div class="codebar"><span>Integration project</span></div>
-  <pre tabindex="0" aria-label="Install Bindery"><code data-language="sh">dotnet add package Bindery --version 0.3.0</code></pre>
+  <pre tabindex="0" aria-label="Install Bindery"><code data-language="sh">dotnet add package Clover.Bindery --version 0.3.0</code></pre>
 </div>
   <nav class="step-nav" aria-label="Adjacent sections for Install Bindery"><a href="#requirements">← Requirements</a><a href="#first-integration">Build the Battery integration →</a></nav>
 </section><section class="doc-section" id="first-integration" aria-labelledby="heading-first-integration">
@@ -134,7 +134,7 @@ cd Acme.Device</code></pre>
     &lt;IsAotCompatible&gt;true&lt;/IsAotCompatible&gt;
   &lt;/PropertyGroup&gt;
   &lt;ItemGroup&gt;
-    &lt;PackageReference Include=&quot;Bindery&quot; Version=&quot;0.3.0&quot; /&gt;
+    &lt;PackageReference Include=&quot;Clover.Bindery&quot; Version=&quot;0.3.0&quot; /&gt;
   &lt;/ItemGroup&gt;
 &lt;/Project&gt;</code></pre>
 </div>

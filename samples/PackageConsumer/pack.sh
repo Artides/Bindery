@@ -7,6 +7,6 @@ dotnet pack src/Bindery/Bindery.csproj -c Release -o "$FEED" -nologo
 dotnet pack samples/Greeter/Contoso.Greeter -c Release -o "$FEED" -nologo
 if [[ $# -ne 0 ]]; then
   mkdir -p "$1"
-  cp "$FEED"/{Bindery,Contoso.Greeter}.*.nupkg "$1/"
+  cp "$FEED"/{Clover.Bindery,Contoso.Greeter}.*.nupkg "$1/"
 fi
 ls "$FEED"

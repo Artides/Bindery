@@ -9,7 +9,8 @@
     <NoWarn>$(NoWarn);CS1591;NU5100</NoWarn>
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">15.0</SupportedOSPlatformVersion>
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">28</SupportedOSPlatformVersion>
-    <PackageId>Bindery</PackageId>
+    <PackageId>Clover.Bindery</PackageId>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
     <Description>Contract-first C# bindings for Swift and Kotlin, including the build integration and runtime.</Description>
     <_BinderyEnginePublishDir>$(MSBuildProjectDirectory)/obj/$(Configuration)/engine/</_BinderyEnginePublishDir>
   </PropertyGroup>
@@ -17,9 +18,12 @@
     <!-- Compiled by MAUI consumers using their own version of Microsoft.Maui.Core. -->
     <Compile Remove="MSBuild/**/*.cs" />
     <None Remove="MSBuild/**" />
-    <None Include="MSBuild/build/*" Pack="true" PackagePath="build/" />
+    <None Remove="README.md" />
+    <None Include="README.md" Pack="true" PackagePath="" />
+    <None Include="MSBuild/build/Bindery.props" Pack="true" PackagePath="build/$(PackageId).props" />
     <None Include="MSBuild/integration/*" Pack="true" PackagePath="integration/" />
-    <None Include="MSBuild/buildTransitive/*" Pack="true" PackagePath="buildTransitive/" />
+    <None Include="MSBuild/buildTransitive/Bindery.targets" Pack="true" PackagePath="buildTransitive/$(PackageId).targets" />
+    <None Include="MSBuild/buildTransitive/BinderyMauiLifecycleExtensions.cs" Pack="true" PackagePath="buildTransitive/" />
     <ProjectReference Include="../Bindery.Engine/Bindery.Engine.csproj"
                       ReferenceOutputAssembly="false" Private="false" PrivateAssets="all" />
     <InternalsVisibleTo Include="Bindery.Runtime.Tests" />
