@@ -55,6 +55,7 @@ public static class Codes
     // BND5xxx — build engine invocation and toolchain
     public const string Usage = "BND5001";
     public const string XcodeMissing = "BND5002";
+    public const string NativeBuildFailed = "BND5003";
 }
 
 public sealed class DiagnosticBag

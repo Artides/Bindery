@@ -97,15 +97,7 @@ internal static class AndroidDependencies
         output.Write(Path.ChangeExtension(wrapper, ".properties"), GradleProjectGenerator.WrapperProperties());
 
         Console.WriteLine("Bindery: resolving Android SDK dependencies with Gradle.");
-        var environment = new Dictionary<string, string?>
-        {
-            ["ANDROID_HOME"] = options.AndroidSdk,
-            ["ANDROID_SDK_ROOT"] = options.AndroidSdk,
-            ["JAVA_HOME"] = options.JavaSdk,
-        };
-        var result = Tool.Run(Path.Combine(options.JavaSdk!, "bin", "java"),
-            ["-classpath", wrapper, "org.gradle.wrapper.GradleWrapperMain", "-q", "--console=plain", ":resolve:binderyResolve"],
-            workDir, environment);
+        var result = Gradle.Run(workDir, options.AndroidSdk!, options.JavaSdk!, ["-q", ":resolve:binderyResolve"]);
         if (result.ExitCode != 0)
             throw new InvalidDataException($"Gradle could not resolve the Android dependencies:\n{result.Error}{result.Output}");
         return result.Output.Split('\n').Where(line => line.StartsWith("BINDERY_ARTIFACT ", StringComparison.Ordinal))

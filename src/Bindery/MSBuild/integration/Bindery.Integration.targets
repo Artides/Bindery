@@ -20,11 +20,7 @@
 
   <Target Name="BinderyCheckXcode" BeforeTargets="MaciOSPrepareForBuild;BinderyGenerate"
           Condition="'$(BinderyEnabled)' == 'true' And '$(BinderyPlatform)' == 'ios' And '$(BinderyHostIsMac)' == 'true' And '$(DesignTimeBuild)' != 'true'">
-    <Exec Command="xcodebuild -version" IgnoreExitCode="true" StandardOutputImportance="low">
-      <Output TaskParameter="ExitCode" PropertyName="_BinderyXcodeExitCode" />
-    </Exec>
-    <Error Code="BND5002" Condition="'$(_BinderyXcodeExitCode)' != '0'"
-           Text="Xcode is required for the iOS target. Install and select Xcode with xcode-select or DEVELOPER_DIR." />
+    <Exec Command="$(BinderyEngineCommand) check-xcode" StandardOutputImportance="low" />
   </Target>
 
   <Target Name="BinderyValidateIosPack" BeforeTargets="_GetBuildOutputFilesWithTfm"
@@ -79,7 +75,7 @@
 
   <!-- The engine writes only changed content. Running it also repairs any missing generated file. -->
   <Target Name="BinderyGenerate" Condition="'$(BinderyEnabled)' == 'true' And '$(DesignTimeBuild)' != 'true'"
-          BeforeTargets="MaciOSPrepareForBuild;_GetBuildAndroidGradleProjectsInputs;BeforeBuild;CoreCompile"
+          BeforeTargets="MaciOSPrepareForBuild;BeforeBuild;CoreCompile"
           DependsOnTargets="BinderyCheckHost;_BinderyPrepareArguments">
     <MakeDir Directories="$(BinderyIntermediateDir)" />
     <WriteLinesToFile File="$(BinderyResponseFile)" Lines="@(_BinderyArgs)" Overwrite="true" WriteOnlyWhenDifferent="true" />
@@ -133,7 +129,7 @@
   </Target>
 
   <!-- Run after restore and before the workload gathers AndroidLibrary items. -->
-  <Target Name="BinderyIncludeAndroidDependencies" BeforeTargets="_GetBuildAndroidGradleProjectsInputs;_MavenRestore;_CategorizeAndroidLibraries"
+  <Target Name="BinderyIncludeAndroidDependencies" BeforeTargets="_MavenRestore;_CategorizeAndroidLibraries"
           DependsOnTargets="_BinderyResolveAndroidDependencies"
           Condition="'$(BinderyEnabled)' == 'true' And '$(BinderyPlatform)' == 'android' And '$(DesignTimeBuild)' != 'true'">
     <ReadLinesFromFile File="$(BinderyIntermediateDir)android-pack.txt">
@@ -155,13 +151,6 @@
     </ItemGroup>
   </Target>
 
-  <Target Name="_BinderyIncludeGradleDependencyInputs" AfterTargets="_GetBuildAndroidGradleProjectsInputs"
-          Condition="'$(BinderyEnabled)' == 'true' And '$(BinderyPlatform)' == 'android' And '$(DesignTimeBuild)' != 'true'">
-    <ItemGroup>
-      <_GradleInputs Include="@(_BinderyPackAndroidLibraries);@(_BinderyExternalAndroidLibraries)" />
-    </ItemGroup>
-  </Target>
-
   <!--
     Dynamic vendor XCFrameworks (listed by the Engine) must be embedded by the app: they travel in the
     .resources sidecar as NativeReference items. Added after _BuildXcodeProjects, whose batching expects
@@ -177,15 +166,12 @@
     </ItemGroup>
   </Target>
 
-  <!--
-    Android: the workload builds native/android (module "bridge") with Gradle and adds the module AAR as an
-    AndroidLibrary that is packed into lib/net11.0-android/. The item is static: the Gradle files may not exist
-    before the first generation, and the workload only reads them when its target runs.
-  -->
-  <ItemGroup Condition="'$(BinderyEnabled)' == 'true' And '$(BinderyPlatform)' == 'android'">
-    <AndroidGradleProject Include="$(BinderyAndroidDir)build.gradle.kts" ModuleName="bridge"
-                          Configuration="$(Configuration)" Bind="false" Pack="true" Visible="false" />
-  </ItemGroup>
+  <PropertyGroup Condition="'$(BinderyEnabled)' == 'true' And '$(BinderyPlatform)' == 'android'">
+    <_BinderyGradleProject>$(MSBuildProjectDirectory)/native/android</_BinderyGradleProject>
+    <_BinderyGradleModule>bridge</_BinderyGradleModule>
+    <_BinderyAndroidBuildDependsOn>BinderyIncludeAndroidDependencies</_BinderyAndroidBuildDependsOn>
+  </PropertyGroup>
 
+  <Import Project="Bindery.Android.targets" Condition="'$(BinderyEnabled)' == 'true' And '$(BinderyPlatform)' == 'android'" />
   <Import Project="$(MSBuildThisFileDirectory)Bindery.NativeResources.targets" Condition="'$(BinderyPlatform)' == 'ios'" />
 </Project>

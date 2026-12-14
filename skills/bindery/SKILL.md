@@ -1,55 +1,40 @@
 ---
 name: bindery
-description: Help developers using Bindery 0.3.0 or later create a .NET mobile integration, change C# native service contracts and their Swift or Kotlin handlers, configure vendor SDKs in Bindery.xml, or diagnose AndroidX and MAUI dependency conflicts.
+description: Create and build Bindery integrations for .NET iOS and Android, edit C# service contracts and their Swift or Kotlin handlers, and configure native SDK dependencies in Bindery.xml.
 ---
 
 # Bindery
 
-Use the `Bindery` NuGet package on a .NET class library that declares the required iOS or Android target frameworks. Build the integration project in Rider or with `dotnet build path/to/Integration.csproj`. MSBuild runs the engine bundled in the NuGet package. The first build creates `Bindery.xml`, the native projects and glue for the requested targets, and initial stubs for declared native services.
+Use the `Bindery` NuGet package in a .NET class library that owns the C# contracts and the native handlers. MSBuild runs the bundled .NET engine to generate the C# proxies, Swift and Kotlin glue, and the native projects. Use the [README](../../README.md) for the full setup and configuration reference.
 
-## Modify an existing service
+## Build an integration
 
-1. Follow the app's project reference or look for `Bindery.xml` next to the integration `.csproj`. Read the config for the module name, service ID prefix, platform settings, and SDK dependencies. Confirm the effective mobile TFMs from `TargetFramework` or `TargetFrameworks`, including imported properties.
-2. Find the C# interface by name or by its `[NativeService("id")]` attribute. For example, Battery maps `Contracts/BatteryContracts.cs` and `IBatteryService` to `native/apple/Handlers/BatteryService.swift` and `native/android/bridge/src/main/kotlin/handlers/BatteryService.kt`.
-3. Edit the C# contract and its callers. Build the integration to update the C# proxy under `obj/`, Swift glue under `native/apple/Generated/`, and Kotlin glue under `native/android/bridge/src/main/kotlin/generated/`. Change the C# contract to update these generated files.
-4. Use the generated protocols and native compiler diagnostics to update the Swift and Kotlin handler signatures. Bindery preserves existing handlers, including their bodies, and creates a stub when a handler file is missing. Use `native/apple/User.xcconfig` for project-specific Xcode settings. Manage API compatibility through normal library versioning and `[Obsolete]` where appropriate.
-5. Build each affected target with `dotnet build path/to/Integration.csproj -f <tfm>` using the project's actual TFM. When runtime verification is in scope, build and run the consuming app and call the changed method on a compatible device, simulator, or emulator.
+1. Check the library's evaluated target frameworks. Use a mobile TFM for each platform the app needs and a plain .NET TFM if shared projects reference its contracts. Install the matching .NET SDK and workloads, Xcode on macOS for iOS, and a JDK and Android SDK for Android. The engine starts the pinned version of Gradle through the JDK.
+2. Add a direct `PackageReference` to `Bindery` in the library. Follow the solution's versioning conventions, including `Directory.Packages.props` if it uses Central Package Management. For samples in this repository, populate the local feed with `samples/PackageConsumer/pack.sh` when the required package is missing.
+3. Declare a public interface marked with `[NativeService("battery")]`. Use `Task` or `Task<T>` for one-shot calls and `IAsyncEnumerable<T>` for streams. A final `CancellationToken` carries cancellation to the handler. Mark UI operations with `[MainThread]`. Methods returning `void` or a plain value run synchronously, so use a native API that can complete on the calling thread or the main thread as declared.
+4. Run `dotnet build path/to/Integration.csproj`. Implement the scaffolded Swift handlers in `native/apple/Handlers/` and Kotlin handlers in `native/android/bridge/src/main/kotlin/handlers/`. Keep `Bindery.xml`, the handler sources, and the generated native project files in version control, including the Gradle wrapper JAR and properties. The [Battery sample](../../samples/Battery) shows a complete integration.
+5. Reference the library from the app. Register `AddBindery()` and the generated `Add<Module>()` extension, such as `AddAcmeDevice()`. For a service needed before DI is built, start a host with `BinderyHost.Start()`, get the proxy through `host.Get<Service>()`, and pass the host to `AddBindery(host)`. In MAUI, call `UseBinderyLifecycle()` before `Build()` when the integration handles URL or intent events.
 
-## Create an integration
+## Edit a service
 
-1. Use a class library that declares the mobile TFMs the app needs. Keep a plain .NET TFM if other projects need platform-independent access to the contracts. Use the SDK and mobile workloads required by the project, Xcode for iOS, and a JDK and Android SDK for Android. Check the build diagnostics when a toolchain component is missing.
-2. Add a `PackageReference` to `Bindery` using the repository's NuGet versioning conventions. In a repository with Central Package Management, set the version in `Directory.Packages.props`. For Bindery repository samples, use the feed configured in `samples/nuget.config`, which is populated by `samples/PackageConsumer/pack.sh`.
-3. Import the `Bindery` namespace and declare a public C# interface marked with `[NativeService("battery")]`, for example with `Task<double> GetLevelAsync();`. Use `Task` or `Task<T>` for one-shot calls and `IAsyncEnumerable<T>` for streams. A synchronous method returns `void` or a plain value and must complete quickly. Its handler runs on the calling thread, subject to `[MainThread]` dispatch. Use a synchronous native API for a synchronous handler.
-4. Build the library, implement the scaffolded handlers using the platform APIs, and build again. Keep `Bindery.xml` and the handler source files in version control.
-5. Reference the integration from the app and register `AddBindery()` and the generated `Add<Module>()` extension in DI, such as `AddAcmeDevice()` in Battery. To call a service before the container exists, use `BinderyHost.Start()`, the generated `host.Get<Service>()`, then `services.AddBindery(host)`.
+Find the library through the app's project references or locate `Bindery.xml` beside its `.csproj`. Edit the C# contract and build the affected targets to regenerate the proxies and native protocols. Make matching signature changes in the Swift and Kotlin handlers, preserving their implementation. Bindery creates missing handler stubs and preserves existing handler files. Put custom Xcode settings in `native/apple/User.xcconfig`.
 
-## Integrate a vendor SDK
+Build each affected platform with `dotnet build path/to/Integration.csproj -f <tfm>`. When verifying runtime behavior, run the consuming app and exercise the service on a matching device, simulator, or emulator. For calls from a native handler into the app, declare a `[ManagedService]` contract and register its C# implementation with `AddManagedService<TContract, TImplementation>()`. See the [Greeter contracts](../../samples/Greeter/Contoso.Greeter/Contracts/GreeterContracts.cs).
 
-Edit `Bindery.xml` beside the integration `.csproj`. Resolve relative paths from that directory. Bindery uses local vendor files in place. Check platform support, OS versions, and architectures before calling the SDK from a handler.
+## Configure native dependencies
 
-- Under `<IOS>`, use `<XCFramework Path="vendor/SDK.xcframework" />` for a local binary. For a Swift package, declare `<SwiftPackage Url="…" Version="…">` with a `<Product Name="…" />` for each product. Check the build diagnostics for slices, linkage, and privacy manifests.
-- Under `<Android>`, use `<Maven Group="io.noties.markwon" Artifact="core" Version="4.6.2" />` or `<Library Path="vendor/sdk.aar" />`. `Library` also accepts JAR files. Declare dependencies of local binaries explicitly. Use a named `<Repository Name="vendor" Url="…" Authenticated="true" />` and set `Repository="vendor"` on the Maven declaration when needed. Set `vendorUsername` and `vendorPassword` through user Gradle properties.
-- Set `Redistribute="false"` when the app supplies a dynamic XCFramework, Maven artifact, AAR, or JAR. Static XCFrameworks are linked into the bridge and must allow redistribution for a pack to succeed.
+Edit `Bindery.xml` beside the integration `.csproj`. Resolve relative paths from the project directory.
 
-Build the mobile target to verify dependency resolution and native compilation. When delivering a NuGet package, run `dotnet pack` and build a separate app that restores the resulting package. The repository's Greeter sample demonstrates this workflow.
+- Under `<IOS>`, declare local binaries with `<XCFramework Path="vendor/SDK.xcframework" />`. Declare Swift packages with `<SwiftPackage Url="…" Version="…">` and a `<Product Name="…" />` for each product. Build the target to verify slices, linkage, and privacy manifests.
+- Under `<Android>`, declare Maven coordinates with `<Maven Group="…" Artifact="…" Version="…" />` and local AARs or JARs with `<Library Path="vendor/sdk.aar" />`. Declare the dependencies of local binaries explicitly. For a private repository, use a named `<Repository Name="vendor" Url="…" Authenticated="true" />`, reference it with `Repository="vendor"`, and supply `vendorUsername` and `vendorPassword` in user Gradle properties.
+- Set `Redistribute="false"` when the app supplies a dynamic XCFramework, Maven artifact, AAR, or JAR. Static XCFrameworks are linked into the bridge and must allow redistribution for packing.
 
-### AndroidX and MAUI dependency alignment
+### Align Android bindings with the app
 
-After NuGet restore, Bindery resolves the Maven graph with Gradle. It checks the integration project's Android target in `obj/project.assets.json` for corresponding NuGet bindings, including transitive references. It reuses the versions already restored and packages missing Maven artifacts. These artifacts supply Java classes for Kotlin and the app. C# binding APIs come from a NuGet binding.
+After NuGet restore, Bindery resolves the Maven graph through Gradle and checks the integration's Android target in `obj/project.assets.json` for corresponding NuGet bindings, including transitive references. It reuses restored bindings and packages Maven artifacts as needed. When the app and integration share a binding such as AndroidX Annotation, declare it in the integration and align its NuGet version with the app. A binding restored only by the app can duplicate Java classes embedded in the integration package.
 
-If the app uses the same AndroidX binding or the integration calls its C# APIs, declare the package on the integration project's Android target and align the version with the consuming MAUI app. Use `Directory.Packages.props` if the solution manages versions centrally. A binding restored only by the app can conflict with classes previously packaged by the integration. Repack the integration after aligning its references.
+Use `<PackageMapping Maven="group:artifact" Use="Package.Id" />` in `<Android>` to require a specific restored binding. `Use="Package.Id/version"` requires an exact version, `Use="maven"` selects the Maven artifact, and `Use="ignore"` lets the app supply it separately. Set NuGet versions through package references or central package management.
 
-A `<PackageMapping>` inside `<Android>` overrides the automatic mapping for a Maven component. For example, Greeter's resolved binding can be checked with:
+## Package the library
 
-```xml
-<PackageMapping Maven="androidx.annotation:annotation"
-                Use="Xamarin.AndroidX.Annotation/1.11.0" />
-```
-
-With a package ID alone, Bindery checks that the package was restored. With `ID/version`, Bindery requires that exact restored version. To fix a version conflict, change the NuGet references or central versions first, then update the mapping if needed. Bindery does not choose a NuGet version or write minimum versions to a `.props` file. Use `maven` to force the Maven artifact or `ignore` when the app supplies it separately.
-
-## Migrate a legacy project
-
-Build with Bindery 0.3.0 or later. When `Bindery.xml` is missing, Bindery imports `bindery.json`, preserves its settings, and translates paths from the old platform-relative layout. Review the XML and commit it. The XML takes precedence after migration.
-
-Move any still-needed NuGet binding references from the old `native/android/Bindery.Dependencies.props` to explicit `PackageReference` items, using central versions where applicable. Then remove the old generated file and its import. Build the integration and its consuming app to verify the migrated dependencies.
+Run `dotnet pack` and build a separate app that restores the resulting integration package. This verifies that native binaries and dependencies reach consumers through NuGet. See the [package consumer sample](../../samples/PackageConsumer).

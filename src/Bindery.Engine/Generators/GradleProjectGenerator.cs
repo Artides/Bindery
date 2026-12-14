@@ -10,7 +10,7 @@ public sealed record AndroidProjectOptions(int MinSdk, IReadOnlyList<string> Com
 /// <summary>
 /// Generates the Gradle project in <c>native/android</c> (§6.1): settings, root and <c>bridge</c> module scripts,
 /// wrapper and R8 rules. Committed to git like the <c>.xcodeproj</c>; rewritten from <c>Bindery.xml</c> at every build.
-/// The module AAR is built by the workload's <c>AndroidGradleProject</c> item.
+/// The module AAR is built by the engine before the workload collects Android libraries.
 /// </summary>
 public sealed class GradleProjectGenerator(ModuleModel module, AndroidProjectOptions options)
 {

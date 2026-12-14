@@ -14,6 +14,8 @@ The [Bindery skill](skills/bindery/SKILL.md) describes the same workflow for cod
 - iOS builds use macOS and Xcode 27.2 with this SDK. The native projects target arm64 devices and Apple silicon simulators.
 - Android builds use JDK 17+ and the Android SDK, including API 36 for Gradle. The Android workload reports missing SDK components and accepts `AndroidSdkDirectory` and `JavaSdkDirectory` when automatic discovery needs help.
 
+MSBuild runs Bindery's build tools through `dotnet`. On Android the engine starts the pinned Gradle wrapper directly with the JDK, so the generated project needs only the wrapper JAR and properties to bootstrap Gradle. You can open the same project in Android Studio.
+
 ## 2. Add Bindery to your library
 
 Add the NuGet package to the project in Rider, or run the following alongside the library's `.csproj`.
@@ -125,6 +127,8 @@ Android resolves Maven dependencies **after** NuGet restore. It uses bindings al
 ### Migrating an existing integration
 
 Build once with the new package. If `Bindery.xml` is missing, Bindery imports `bindery.json`, including custom module and platform settings, and converts legacy paths relative to `native/apple` and `native/android`. The JSON stays on disk and `Bindery.xml` takes precedence on subsequent builds. Review and commit the XML. Move any binding packages you still use from the old generated dependencies file to explicit `PackageReference` items, then delete the old `Bindery.Dependencies.props` import and file.
+
+You can remove older generated `native/android/gradlew` and `native/android/gradlew.bat` files if your own workflows do not call them.
 
 The [Greeter integration](samples/Greeter/Contoso.Greeter/Bindery.xml) has examples for both platforms. It uses Markwon from Maven and shares AndroidX Annotation with its restored binding package.
 

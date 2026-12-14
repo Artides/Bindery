@@ -19,8 +19,6 @@
   </ItemGroup>
   <ItemGroup>
     <!-- The Gradle wrapper written into native/android of integration projects (§6.2: reproducible builds). -->
-    <EmbeddedResource Include="$(BinderyRepoRoot)native/android/BinderyCore/gradlew" LogicalName="gradle/gradlew" />
-    <EmbeddedResource Include="$(BinderyRepoRoot)native/android/BinderyCore/gradlew.bat" LogicalName="gradle/gradlew.bat" />
     <EmbeddedResource Include="$(BinderyRepoRoot)native/android/BinderyCore/gradle/wrapper/gradle-wrapper.jar" LogicalName="gradle/gradle-wrapper.jar" />
   </ItemGroup>
 </Project>

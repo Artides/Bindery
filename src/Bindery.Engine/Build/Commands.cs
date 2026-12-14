@@ -8,6 +8,9 @@ internal static class Commands
 {
     internal static int Run(string command, IReadOnlyList<string> args)
     {
+        if (command is "build-android-library" or "build-apple-core" or "check-xcode")
+            return RunNativeTool(command, args);
+
         var options = GenerateOptions.Parse(args);
         switch (command)
         {
@@ -29,6 +32,34 @@ internal static class Commands
                 }
             default:
                 throw new ArgumentException($"Unknown build engine command '{command}'.");
+        }
+    }
+
+    private static int RunNativeTool(string command, IReadOnlyList<string> args)
+    {
+        try
+        {
+            switch (command, args)
+            {
+                case ("check-xcode", []):
+                    if (Tool.Run("xcodebuild", ["-version"]).ExitCode != 0)
+                        throw new InvalidDataException("Xcode is required for the iOS target. Install and select Xcode with xcode-select or DEVELOPER_DIR.");
+                    break;
+                case ("build-apple-core", [var sourceDirectory, var configuration, var framework]):
+                    AppleCore.Build(sourceDirectory, configuration, framework);
+                    break;
+                case ("build-android-library", [var project, var module, var configuration, var output, var androidSdk, var javaSdk]):
+                    Gradle.BuildLibrary(project, module, configuration, output, androidSdk, javaSdk);
+                    break;
+                default:
+                    throw new ArgumentException($"Invalid arguments for '{command}'.");
+            }
+            return 0;
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            Console.WriteLine(new Diagnostic(command == "check-xcode" ? Codes.XcodeMissing : Codes.NativeBuildFailed, Severity.Error, ex.Message));
+            return 1;
         }
     }
 

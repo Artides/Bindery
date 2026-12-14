@@ -1,0 +1,41 @@
+<Project>
+  <Target Name="_BinderyPrepareAndroidLibraryBuild"
+          DependsOnTargets="$(_BinderyAndroidBuildDependsOn);_ResolveSdks">
+    <PropertyGroup>
+      <_BinderyGradleOutput>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'bindery-gradle'))</_BinderyGradleOutput>
+      <_BinderyAndroidAar>$(_BinderyGradleOutput)/outputs/aar/$(_BinderyGradleModule)-$(Configuration.ToLowerInvariant()).aar</_BinderyAndroidAar>
+    </PropertyGroup>
+    <ItemGroup>
+      <_BinderyGradleInputs Include="$(_BinderyGradleProject)/**/*"
+                            Exclude="$(_BinderyGradleProject)/**/build/**;$(_BinderyGradleProject)/**/.gradle/**;$(_BinderyGradleProject)/**/.kotlin/**;$(_BinderyGradleProject)/**/.idea/**;$(_BinderyGradleProject)/**/gradlew;$(_BinderyGradleProject)/**/gradlew.bat" />
+      <_BinderyGradleInputs Include="@(_BinderyPackAndroidLibraries);@(_BinderyExternalAndroidLibraries)" />
+      <_BinderyGradleArgs Include="$(_BinderyGradleProject);$(_BinderyGradleModule);$(Configuration);$(_BinderyGradleOutput);$(_AndroidSdkDirectory);$(_JavaSdkDirectory)" />
+    </ItemGroup>
+    <MakeDir Directories="$(_BinderyGradleOutput)" />
+    <WriteLinesToFile File="$(_BinderyGradleOutput)/build.rsp" Lines="@(_BinderyGradleArgs)"
+                      Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <!-- Changing the set of inputs (including removing a source) invalidates the build. -->
+    <WriteLinesToFile File="$(_BinderyGradleOutput)/inputs.txt" Lines="@(_BinderyGradleInputs)"
+                      Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <Delete Files="$(_BinderyGradleOutput)/build.stamp" Condition="!Exists('$(_BinderyAndroidAar)')" />
+  </Target>
+
+  <Target Name="_BinderyBuildAndroidLibrary" DependsOnTargets="_BinderyPrepareAndroidLibraryBuild"
+          Inputs="@(_BinderyGradleInputs);$(BinderyEngineAssembly);$(MSBuildAllProjects);$(_BinderyGradleOutput)/build.rsp;$(_BinderyGradleOutput)/inputs.txt"
+          Outputs="$(_BinderyGradleOutput)/build.stamp">
+    <Delete Files="$(_BinderyGradleOutput)/build.stamp" />
+    <Exec Command="$(BinderyEngineCommand) build-android-library @&quot;$(_BinderyGradleOutput)/build.rsp&quot;" StandardOutputImportance="low" />
+    <Touch Files="$(_BinderyGradleOutput)/build.stamp" AlwaysCreate="true" />
+  </Target>
+
+  <Target Name="_BinderyIncludeAndroidLibrary" BeforeTargets="_CategorizeAndroidLibraries"
+          DependsOnTargets="_BinderyBuildAndroidLibrary" Condition="'$(DesignTimeBuild)' != 'true'">
+    <ItemGroup>
+      <AndroidLibrary Include="$(_BinderyAndroidAar)" Bind="false" Pack="true" Visible="false" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="_BinderyCleanAndroidLibrary" AfterTargets="Clean">
+    <RemoveDir Directories="$(IntermediateOutputPath)bindery-gradle" />
+  </Target>
+</Project>

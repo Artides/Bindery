@@ -232,11 +232,6 @@ public static class GenerateCommand
             config.Android.Dependencies.Where(d => d.Repository is not null).Select(d => (d.Group, d.Artifact, d.Repository!)).ToList()));
         foreach (var (name, content) in project.Generate()) output.Write(Path.Combine(androidDirectory, name), content);
         output.WriteBytes(Path.Combine(androidDirectory, "gradle", "wrapper", "gradle-wrapper.jar"), ReadEmbeddedResource("gradle/gradle-wrapper.jar"));
-        output.WriteBytes(Path.Combine(androidDirectory, "gradlew.bat"), ReadEmbeddedResource("gradle/gradlew.bat"));
-        string gradlew = Path.Combine(androidDirectory, "gradlew");
-        output.WriteBytes(gradlew, ReadEmbeddedResource("gradle/gradlew"));
-        if (!options.DryRun && !OperatingSystem.IsWindows())
-            File.SetUnixFileMode(gradlew, File.GetUnixFileMode(gradlew) | UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute);
 
         // The core classes come from the Bindery AAR: the module compiles against them (compileOnly).
         if (options.AndroidCore is null)

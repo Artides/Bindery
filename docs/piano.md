@@ -15,7 +15,7 @@ Legenda: `[x]` completato e verificato · `[~]` completato con una riserva (vedi
 | M4 — Android (fine dell'MVP) | ✅ Completata, una verifica manuale e un criterio da confrontare col prompt | [m4-esito.md](m4-esito.md) |
 | M5 — Consolidamento | 🚧 **Prossima** | — |
 
-**Punto attuale.** Bindery 0.3.0 integra inizializzazione, generazione e dipendenze native nella build MSBuild. Restano le verifiche manuali dei breakpoint Swift/Kotlin, la verifica su dispositivi fisici e i criteri di M5. Il [README](../README.md) descrive il flusso corrente.
+**Punto attuale.** Bindery 0.3.0 integra inizializzazione, generazione e dipendenze native nella build MSBuild. Il motore .NET avvia le toolchain native direttamente. Restano le verifiche manuali dei breakpoint Swift/Kotlin, la verifica su dispositivi fisici e i criteri di M5. Il [README](../README.md) descrive il flusso corrente.
 
 ## Dopo l'MVP — integrazione nella build (versione 0.3.0)
 
@@ -24,6 +24,7 @@ Legenda: `[x]` completato e verificato · `[~]` completato con una riserva (vedi
 - [x] Rigenerazione dopo modifiche al contratto e ricostruzione dei progetti nativi mancanti, con handler preservati e diff Git pulito alla seconda build
 - [x] Risoluzione Maven dopo il restore e riutilizzo dei binding NuGet già ripristinati. Pack di Greeter e build dell’app consumer Android in Release con R8
 - [x] Build dell’app consumer iOS per simulatore in Debug e Release
+- [~] Pack di Bindery e di Greeter per iOS e Android su macOS con il motore .NET e senza script di avvio nel NuGet. Verifica Android su Windows ancora da eseguire.
 
 ## Dopo l'MVP — metodi sincroni e avvio prima del contenitore (9 dicembre 2026, versione 0.2.0)
 

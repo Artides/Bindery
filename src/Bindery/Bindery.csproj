@@ -31,7 +31,18 @@
     <Compile Remove="Platforms/Android/**" />
   </ItemGroup>
 
-  <!-- The Swift core, built by native/apple/BinderyCore/build.sh, travels in the .resources sidecar. -->
+  <Target Name="_BinderyBuildRepositoryEngine">
+    <MSBuild Projects="../Bindery.Engine/Bindery.Engine.csproj" Targets="Build"
+             RemoveProperties="TargetFramework;RuntimeIdentifier;RuntimeIdentifiers;PublishAot;SelfContained;TrimMode"
+             Properties="Configuration=$(Configuration);UseAppHost=false">
+      <Output TaskParameter="TargetOutputs" PropertyName="BinderyEngineAssembly" />
+    </MSBuild>
+    <PropertyGroup>
+      <BinderyEngineCommand>dotnet &quot;$(BinderyEngineAssembly)&quot;</BinderyEngineCommand>
+    </PropertyGroup>
+  </Target>
+
+  <!-- The Swift core travels in the .resources sidecar. -->
   <PropertyGroup>
     <BinderyCoreDir>$(BinderyRepoRoot)native/apple/BinderyCore/</BinderyCoreDir>
     <BinderyCoreXcframework>$(BinderyArtifacts)native/apple/$(Configuration)/BinderyCore.xcframework</BinderyCoreXcframework>
@@ -42,17 +53,19 @@
   </ItemGroup>
   <Target Name="BuildBinderyCore" BeforeTargets="BinderyCreateNativeResourcePackage"
           Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'"
-          Inputs="@(BinderyCoreSources);$(BinderyCoreDir)build.sh" Outputs="$(BinderyCoreXcframework)/Info.plist">
-    <Exec Command="&quot;$(BinderyCoreDir)build.sh&quot; $(Configuration) &quot;$(BinderyArtifacts)native/apple/$(Configuration)&quot;" />
+          DependsOnTargets="_BinderyBuildRepositoryEngine"
+          Inputs="@(BinderyCoreSources);$(BinderyCoreDir)Sources;$(BinderyEngineAssembly);$(MSBuildProjectFullPath)"
+          Outputs="$(BinderyCoreXcframework)/Info.plist">
+    <Exec Command="$(BinderyEngineCommand) build-apple-core &quot;$(BinderyCoreDir)Sources&quot; &quot;$(Configuration)&quot; &quot;$(BinderyCoreXcframework)&quot;" />
   </Target>
 
-  <!--
-    The Kotlin core, built by Gradle through the workload's AndroidGradleProject item. Its AAR travels in the
-    package (lib/net11.0-android/) and reaches every app. Kotlin stdlib and coroutines come from NuGet (D16).
-  -->
+  <!-- The Kotlin core AAR travels in the package. Kotlin stdlib and coroutines come from NuGet (D16). -->
+  <PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+    <_BinderyGradleProject>$(BinderyRepoRoot)native/android/BinderyCore</_BinderyGradleProject>
+    <_BinderyGradleModule>bindery-core</_BinderyGradleModule>
+    <_BinderyAndroidBuildDependsOn>_BinderyBuildRepositoryEngine</_BinderyAndroidBuildDependsOn>
+  </PropertyGroup>
   <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
-    <AndroidGradleProject Include="$(BinderyRepoRoot)native/android/BinderyCore/build.gradle.kts" ModuleName="bindery-core"
-                          Configuration="$(Configuration)" Bind="false" Pack="true" />
     <PackageReference Include="Xamarin.KotlinX.Coroutines.Android" Version="1.10.2.3" />
   </ItemGroup>
   <Target Name="_BinderyPackEngine" BeforeTargets="_GetPackageFiles">
@@ -66,4 +79,6 @@
   </Target>
 
   <Import Project="MSBuild/integration/Bindery.NativeResources.targets" />
+  <Import Project="MSBuild/integration/Bindery.Android.targets"
+          Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'" />
 </Project>
