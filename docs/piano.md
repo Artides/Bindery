@@ -15,7 +15,14 @@ Legenda: `[x]` completato e verificato · `[~]` completato con una riserva (vedi
 | M4 — Android (fine dell'MVP) | ✅ Completata, una verifica manuale e un criterio da confrontare col prompt | [m4-esito.md](m4-esito.md) |
 | M5 — Consolidamento | 🚧 **Prossima** | — |
 
-**Punto attuale.** Bindery 0.3.3 usa .NET 10 per la libreria e il motore MSBuild. La build Android redistribuisce gli artefatti Maven diretti e le transitive selezionate con `Use="maven"`. Il pacchetto `Bindery.Native` dichiara le dipendenze di dependency injection anche per i progetti senza MAUI. Il motore .NET avvia le toolchain native direttamente. Restano le verifiche manuali dei breakpoint Swift/Kotlin, la verifica su dispositivi fisici e i criteri di M5. Il [README](../README.md) descrive il flusso corrente.
+**Punto attuale.** I progetti di integrazione mostrano i file nativi delle piattaforme dichiarate e generano il progetto nativo del target compilato. Bindery 0.3.3 usa .NET 10 per la libreria e il motore MSBuild. La build Android redistribuisce gli artefatti Maven diretti e le transitive selezionate con `Use="maven"`. Il pacchetto `Bindery.Native` dichiara le dipendenze di dependency injection anche per i progetti senza MAUI. Il motore .NET avvia le toolchain native direttamente. Restano le verifiche manuali dei breakpoint Swift/Kotlin, la verifica su dispositivi fisici e i criteri di M5. Il [README](../README.md) descrive il flusso corrente.
+
+## Dopo l'MVP — piattaforme delle integrazioni
+
+- [x] La vista del progetto include i file nativi delle sole piattaforme dichiarate nei target framework. La generazione e il collegamento restano specifici per il framework compilato.
+- [x] Suite con 126 test, inclusi i controlli separati di visibilità e aggiornamento, gli errori del generatore e la conservazione degli handler durante la rimozione e il ripristino della piattaforma.
+- [x] Build e pack con Bindery.Native 0.3.3 locale e cache isolata. La libreria solo iOS produce le risorse Xcode, quella solo Android produce il bridge AAR. Nella libreria multipiattaforma la prima build con `-f net10.0-ios` genera solo Xcode e il pack completo separa gli artefatti per framework.
+- [x] Valutazione MSBuild con `DesignTimeBuild=true` sulle due librerie a target singolo. I file residui della piattaforma esclusa restano fuori da `None` e `UpToDateCheckInput`.
 
 ## Dopo l'MVP — redistribuzione Maven (versione 0.3.3)
 

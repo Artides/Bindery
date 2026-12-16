@@ -39,6 +39,8 @@ This is the one-shot read from the [Battery contract](samples/Battery/Acme.Devic
 | --- | --- | --- | --- |
 | Write the C# contract | MSBuild runs Bindery and generates the proxies, bridges, and native projects | Fill in the Swift and Kotlin handlers | Inject the interface and call it from .NET |
 
+Bindery generates and links the native project for each mobile target as it is built. Existing native files for platforms outside the integration project’s target frameworks remain on disk and are hidden from the project view.
+
 ## Quick start
 
 From the repository root, build the local NuGet feed and try Battery on either mobile target. The feed script builds both platforms, so set up both toolchains before running it.

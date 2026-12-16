@@ -166,7 +166,8 @@ public sealed record BatteryState(double Level, ChargeStatus Status, DateTime Re
 </div>
 
 <h3 id="first-build">4. Run the first build <a class="permalink" href="#first-build" aria-label="Link to 4. Run the first build">#</a></h3>
-<p>Build the project to create <code>Bindery.xml</code>, both native projects, and initial handler files. To generate and build only one platform, choose its target explicitly.</p>
+<p>The first build creates <code>Bindery.xml</code>. Each iOS build generates and links the Xcode project under <code>native/apple/</code>. Each Android build does the same for Gradle under <code>native/android/</code>. A plain .NET target generates only the managed bindings and shared files.</p>
+<p>In a multi-target project, use <code>-f</code> to build one target. The project view includes files for all declared mobile targets. Removing a target hides its files and preserves your handlers on disk for reuse if you restore that target.</p>
 <div class="codebox">
   <div class="codebar"><span>sh</span></div>
   <pre tabindex="0" aria-label="sh"><code data-language="sh">dotnet build
