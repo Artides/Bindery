@@ -87,6 +87,12 @@ dotnet workload install maui</code></pre>
 </section><section class="doc-section" id="install" aria-labelledby="heading-install">
   <h2 id="heading-install">Install Bindery <a class="permalink" href="#install" aria-label="Link to Install Bindery">#</a></h2>
   
+<p>Run this command from your integration library directory to install <a href="https://www.nuget.org/packages/Bindery.Native">Bindery.Native from NuGet.org</a>. Use your solution’s versioning conventions if it uses central package management. The tutorial below includes this reference in the complete project file.</p>
+<div class="codebox">
+  <div class="codebar"><span>Integration project</span></div>
+  <pre tabindex="0" aria-label="Install Bindery"><code data-language="sh">dotnet add package Bindery.Native</code></pre>
+</div>
+<h3>Build the repository samples or test a local package</h3>
 <p>This checkout uses Bindery <code>0.3.3</code>. Build a local NuGet feed from the repository root before restoring the samples when the feed lacks this version.</p>
 <div class="codebox">
   <div class="codebar"><span>sh</span></div>
@@ -95,22 +101,17 @@ cd Bindery
 ./samples/PackageConsumer/pack.sh</code></pre>
 </div>
 <p>The script packs Bindery and Greeter into <code>artifacts/packages</code>. It builds the mobile targets, so use the iOS and Android toolchains above. The samples already reference the feed through <a href="https://github.com/Artides/Bindery/blob/main/samples/nuget.config">samples/nuget.config</a>.</p>
-<p>For a separate app workspace, copy the absolute feed path into the command below and run it from your workspace root. Create <code>nuget.config</code> with <code>dotnet new nugetconfig</code> if your workspace needs one. If your workspace uses package source mapping, map <code>Bindery.Native</code> to the local source and keep the feeds for your other dependencies.</p>
+<p>To test a local build in a separate app workspace, copy the absolute feed path into the command below and run it from your workspace root. Create <code>nuget.config</code> with <code>dotnet new nugetconfig</code> if your workspace needs one. If your workspace uses package source mapping, map <code>Bindery.Native</code> to the local source and keep the feeds for your other dependencies.</p>
 <div class="codebox">
   <div class="codebar"><span>sh</span></div>
   <pre tabindex="0" aria-label="sh"><code data-language="sh">dotnet nuget add source &quot;/absolute/path/to/Bindery/artifacts/packages&quot; \
   --name bindery-local --configfile nuget.config</code></pre>
 </div>
-<p>From an existing integration library directory, add a direct package reference. Use your solution’s versioning conventions if it uses central package management. The tutorial below includes this reference in the complete project file.</p>
-<div class="codebox">
-  <div class="codebar"><span>Integration project</span></div>
-  <pre tabindex="0" aria-label="Install Bindery"><code data-language="sh">dotnet add package Bindery.Native --version 0.3.3</code></pre>
-</div>
   <nav class="step-nav" aria-label="Adjacent sections for Install Bindery"><a href="#requirements">← Requirements</a><a href="#first-integration">Build the Battery integration →</a></nav>
 </section><section class="doc-section" id="first-integration" aria-labelledby="heading-first-integration">
   <h2 id="heading-first-integration">Build the Battery integration <a class="permalink" href="#first-integration" aria-label="Link to Build the Battery integration">#</a></h2>
   
-<p>Battery exposes the current level and charge status, a stream of updates, and a native dialog. After preparing the <a href="#requirements">toolchain</a> and <a href="#install">local feed</a>, follow the walkthrough in a separate workspace or build the <a href="https://github.com/Artides/Bindery/tree/main/samples/Battery">complete sample</a> directly.</p>
+<p>Battery exposes the current level and charge status, a stream of updates, and a native dialog. After preparing the <a href="#requirements">toolchain</a>, follow the walkthrough in a separate workspace. To build the <a href="https://github.com/Artides/Bindery/tree/main/samples/Battery">complete sample</a>, prepare the <a href="#install">local feed</a> first.</p>
 
 <h3 id="create-library">1. Create the integration library <a class="permalink" href="#create-library" aria-label="Link to 1. Create the integration library">#</a></h3>
 <div class="codebox">

@@ -6,10 +6,12 @@
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-247254" alt="MIT license"></a>
     <a href="global.json"><img src="https://img.shields.io/badge/.NET-10-512bd4" alt=".NET 10"></a>
     <a href="samples/Battery"><img src="https://img.shields.io/badge/platforms-iOS%20%2B%20Android-314c46" alt="iOS and Android"></a>
+    <a href="https://www.nuget.org/packages/Bindery.Native"><img src="https://img.shields.io/nuget/v/Bindery.Native" alt="Bindery.Native version on NuGet"></a>
   </p>
   <p>
     <a href="https://artides.github.io/Bindery/">Website</a> ·
     <a href="https://artides.github.io/Bindery/documentation.html">Documentation</a> ·
+    <a href="https://www.nuget.org/packages/Bindery.Native">NuGet</a> ·
     <a href="samples">Samples</a> ·
     <a href="skills/bindery/SKILL.md">AI Skill</a>
   </p>
@@ -52,7 +54,7 @@ dotnet build samples/Battery/Acme.Device.MauiApp -f net10.0-ios
 dotnet build samples/Battery/Acme.Device.MauiApp -f net10.0-android
 ```
 
-For your own integration, add the local feed to your workspace and reference the `Bindery.Native` package directly in the integration library. Follow the [Battery walkthrough](https://artides.github.io/Bindery/documentation.html#first-integration) and [installation guide](https://artides.github.io/Bindery/documentation.html#install).
+For your own integration, install [Bindery.Native](https://www.nuget.org/packages/Bindery.Native) from NuGet directly in the integration library. Follow the [Battery walkthrough](https://artides.github.io/Bindery/documentation.html#first-integration) and [installation guide](https://artides.github.io/Bindery/documentation.html#install).
 
 ## What you can build
 
