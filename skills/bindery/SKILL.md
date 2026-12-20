@@ -33,7 +33,7 @@ Edit `Bindery.xml` beside the integration `.csproj`. Resolve relative paths from
 
 After NuGet restore, Bindery resolves the Maven graph through Gradle and checks the integration's Android target in `obj/project.assets.json` for corresponding NuGet bindings, including transitive references. Gradle makes transitive dependencies available to the Kotlin bridge. Bindery selects directly declared Maven artifacts for redistribution by default. Check which transitives the app needs at runtime and supply them through NuGet or opt in to Maven redistribution.
 
-Use `<PackageMapping Maven="group:artifact" Use="Package.Id" />` in `<Android>` to require a specific restored binding. `Use="Package.Id/version"` requires an exact version, `Use="maven"` selects the Maven artifact, including for a transitive dependency. `Use="ignore"` suppresses a directly declared Maven artifact when the app supplies it. Set NuGet versions through package references or central package management. When upgrading to 0.3.3, opt in to transitives that were previously bundled and are still needed at runtime. Remove redundant `ignore` entries for app-provided transitives.
+Use `<PackageMapping Maven="group:artifact" Use="Package.Id" />` in `<Android>` to require a specific restored binding. `Use="Package.Id/version"` requires an exact version, `Use="maven"` selects the Maven artifact, including for a transitive dependency. `Use="ignore"` suppresses a directly declared Maven artifact when the app supplies it. Set NuGet versions through package references or central package management.
 
 ## Package the library
 
