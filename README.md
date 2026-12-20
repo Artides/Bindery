@@ -19,7 +19,11 @@
 
 Need a Swift or Kotlin SDK in your .NET app and can't find suitable bindings? Define the operations you need in a C# interface and implement them in Swift and Kotlin using the SDK's native APIs.
 
-Bindery runs through MSBuild to generate typed C# proxies, native bridges, and Xcode and Gradle projects. Your app calls the interface. Your handlers implement the platform behavior.
+Bindery runs through MSBuild to generate typed C# proxies, native bridges, and Xcode and Gradle projects. Calls work in both directions. Swift and Kotlin can call C# methods, and your .NET app can display views created by native SDKs.
+
+## Call Swift and Kotlin from C#
+
+With `[NativeService]`, the app calls a C# interface and a Swift or Kotlin handler implements it.
 
 ```csharp
 using Bindery;
@@ -42,6 +46,44 @@ This is the one-shot read from the [Battery contract](samples/Battery/Acme.Devic
 | Write the C# contract | MSBuild runs Bindery and generates the proxies, bridges, and native projects | Fill in the Swift and Kotlin handlers | Inject the interface and call it from .NET |
 
 Bindery generates and links the native project for each mobile target as it is built. Existing native files for platforms outside the integration project’s target frameworks remain on disk and are hidden from the project view.
+
+## Call C# from Swift and Kotlin
+
+With `[ManagedService]`, the .NET app implements the interface. In this example from [Greeter](samples/Greeter/Contoso.Greeter/Contracts/GreeterContracts.cs), native code asks the app for the current user’s name.
+
+```csharp
+[ManagedService("host")]
+public interface IGreeterHost
+{
+    Task<string> GetUserNameAsync(CancellationToken cancellationToken);
+}
+```
+
+Implement `IGreeterHost` in C# and register it with `.AddManagedService<IGreeterHost, GreeterHost>()` as shown in [MauiProgram.cs](samples/Greeter/Contoso.Greeter.MauiApp/MauiProgram.cs). Bindery generates a client for each platform.
+
+```swift
+let name = try await GreeterHostClient.shared.getUserName()
+```
+
+```kotlin
+val name = GreeterHostClient.getUserName()
+```
+
+## Display a native view in .NET
+
+To embed a panel from a native SDK, add this method to a `[NativeService]` interface.
+
+```csharp
+[MainThread]
+Task<NativeView> CreatePanelAsync(CancellationToken cancellationToken = default);
+```
+
+Return a `UIView` from Swift or an `android.view.View` from Kotlin. In platform-specific C# code, access the original view on the UI thread and add it to your layout.
+
+```csharp
+NativeView panel = await greeter.CreatePanelAsync();
+var view = panel.View;
+```
 
 ## Quick start
 
